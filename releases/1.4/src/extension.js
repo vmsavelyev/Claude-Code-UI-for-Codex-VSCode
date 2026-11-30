@@ -8,7 +8,7 @@ const { randomUUID } = require('crypto');
 const { EventEmitter } = require('events');
 const { AccountViewProvider } = require('./account-view');
 
-const EXTENSION_VERSION = '1.2.0';
+const { version: EXTENSION_VERSION } = require('./package.json');
 const OPENAI_EXTENSION_ID = 'openai.chatgpt';
 const CUSTOM_EDITOR_VIEW_TYPE = 'chatgpt.conversationEditor';
 const CODEX_URI_SCHEME = 'openai-codex';
@@ -805,8 +805,11 @@ async function activate(context) {
   const tabBridgeKey = 'slava.codex.tabThreads.v1';
   const savedTabThreads = context.workspaceState.get(tabBridgeKey, {});
   const tabThreads = process[Symbol.for(tabBridgeKey)] = new Map(Object.entries(savedTabThreads));
+  const tabsInWindow = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs.map((tab) => ({ group, tab })));
+  const uiEnabled = () => vscode.workspace.getConfiguration('codexHistory').get('enabled', true);
   const persistTabThread = ({ uri, threadId }) => {
     if (typeof uri !== 'string' || typeof threadId !== 'string') return;
+    if (tabThreads.get(uri) === threadId) return;
     tabThreads.set(uri, threadId);
     context.workspaceState.update(tabBridgeKey, Object.fromEntries(tabThreads));
     resolveActiveRestoredTab();
@@ -865,7 +868,7 @@ async function activate(context) {
     const threadId = parseCodexThreadId(uri) || (uri && tabThreads.get(uri.toString()));
     diagnostics.setCurrentThread(threadId);
     history.setOpenThread(threadId);
-    if (!uri || uri.scheme !== CODEX_URI_SCHEME || uri.authority !== CODEX_URI_AUTHORITY) return;
+    if (!uiEnabled() || !uri || uri.scheme !== CODEX_URI_SCHEME || uri.authority !== CODEX_URI_AUTHORITY) return;
     const key = uri.toString();
     if (resolvingRestoredTabs.has(key)) return resolvingRestoredTabs.get(key);
     if (resolvedRestoredTabs.has(key)) return;
@@ -881,7 +884,8 @@ async function activate(context) {
   };
 
   const resolveRestoredTabs = async () => {
-    const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs.map((tab) => ({ group, tab })));
+    if (!uiEnabled()) return;
+    const tabs = tabsInWindow();
     for (const { group, tab } of tabs) {
       const uri = uriFromTab(tab);
       const key = uri?.toString();
@@ -900,8 +904,14 @@ async function activate(context) {
   const register = (command, handler) => context.subscriptions.push(vscode.commands.registerCommand(command, handler));
   register('codexHistory.newChat', async () => {
     const uri = codexUri('/extension/panel/new').with({ query: `codexUiTab=${randomUUID()}` });
-    resolvedRestoredTabs.add(uri.toString());
-    await activateCodexEditor(uri, { preview: false });
+    const key = uri.toString();
+    resolvedRestoredTabs.add(key);
+    try {
+      await activateCodexEditor(uri, { preview: false });
+    } catch (error) {
+      resolvedRestoredTabs.delete(key);
+      throw error;
+    }
   });
   register('codexHistory.refresh', () => history.refresh());
   register('codexHistory.refreshAccount', () => account.refresh(false));
@@ -1009,20 +1019,27 @@ async function activate(context) {
       item.archived = false;
       await history.refresh({ quiet: true, stateDbOnly: true });
     }
-    const uri = codexUri(`/local/${thread.id}`);
+    const existing = tabsInWindow().find(({ tab }) => {
+      const uri = uriFromTab(tab);
+      return uri && (parseCodexThreadId(uri) || tabThreads.get(uri.toString())) === thread.id;
+    });
+    const uri = existing ? uriFromTab(existing.tab) : codexUri(`/local/${thread.id}`);
     resolvedRestoredTabs.add(uri.toString());
     diagnostics.setCurrentThread(thread.id);
-    await activateCodexEditor(uri, { preview: false });
+    await activateCodexEditor(uri, { preview: false, viewColumn: existing?.group.viewColumn });
   });
   register('codexHistory.showRequestStatus', () => diagnostics.showStatus());
 
   context.subscriptions.push(vscode.window.tabGroups.onDidChangeTabs(resolveActiveRestoredTab));
   context.subscriptions.push(vscode.window.tabGroups.onDidChangeTabs((event) => {
+    if (event.closed.length === 0) return;
+    const remaining = new Set(tabsInWindow().map(({ tab }) => uriFromTab(tab)?.toString()));
     let changed = false;
     for (const tab of event.closed) {
-      const uri = uriFromTab(tab);
-      if (uri) resolvedRestoredTabs.delete(uri.toString());
-      if (uri && tabThreads.delete(uri.toString())) changed = true;
+      const key = uriFromTab(tab)?.toString();
+      if (!key || remaining.has(key)) continue;
+      resolvedRestoredTabs.delete(key);
+      if (tabThreads.delete(key)) changed = true;
     }
     if (changed) context.workspaceState.update(tabBridgeKey, Object.fromEntries(tabThreads));
   }));
