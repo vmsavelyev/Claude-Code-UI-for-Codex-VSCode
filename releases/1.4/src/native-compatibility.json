@@ -3,7 +3,8 @@
   "files": {
     "out/extension.js": {
       "original": "0d442f72231e0e93e3479d74a7e8b9f3dccb0f4054762be3a57b14fc9aea1590",
-      "patched": "185b4cf5de86cea714d029389b8ab69a63c8ef0676912de3490554899b1e958f"
+      "patched": "8adb8e31925b8281c627131967415675aefcd993c0bebd64faa4e9e94a24088b",
+      "previousPatched": "185b4cf5de86cea714d029389b8ab69a63c8ef0676912de3490554899b1e958f"
     },
     "webview/assets/local-conversation-page-43a85e579632.js": {
       "original": "93fb44f6799459857e18ae57b85cb083cd8931668b0bc6943a96a000617b7623",
@@ -12,6 +13,10 @@
     "package.json": {
       "original": "9cc7fcbd8d9d7487bcbb85b6c4fb400cec6a593ae47237a0e1cf12623fcdbb5b",
       "patched": "4fe6c32d589858abfae6073cd9c9566d561f0d1f1fc72efeef19d256005980c2"
+    },
+    "webview/assets/codex-composer-adapter-7dd0418b0096.js": {
+      "original": "a7d2ea8cc512260489d608c623e3d2d89dfa5686e06b93173b64d4b81a8d6b9b",
+      "patched": "267a09b1296936743e90460761f1a9ebc86d6e7ee2c5d5dc489af8669e6318d8"
     }
   }
 }

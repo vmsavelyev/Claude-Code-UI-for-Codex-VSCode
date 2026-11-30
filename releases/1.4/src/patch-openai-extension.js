@@ -11,8 +11,10 @@ const compatibility = require('./native-compatibility.json');
 const SUPPORTED_VERSION = compatibility.version;
 const EDITOR = 'out/extension.js';
 const WEBVIEW = 'webview/assets/local-conversation-page-43a85e579632.js';
+const COMPOSER = 'webview/assets/codex-composer-adapter-7dd0418b0096.js';
 const MANIFEST = 'package.json';
 const PATCH_MARKER = 'codex_ui_patch_v2';
+const PLAN_SHORTCUT_META = 'codex-history-plan-shortcut';
 
 function sha256(content) {
   return crypto.createHash('sha256').update(content).digest('hex');
@@ -179,9 +181,16 @@ function transformExtension(source) {
   patched = replaceOnce(patched, 'let a=t.onDidReceiveMessage(l=>{if(s.markMessageReceived(),l.type===',
     'let a=t.onDidReceiveMessage(l=>{if(s.markMessageReceived(),cancelCodexUiRetry?.(),l.type===',
     'отмена повтора после ответа редактора');
-  return replaceOnce(patched, 'this.subscriptions.push(a,n(()=>{s.dispose(),this.chunkedMessageSender.dispose(t)}))',
+  patched = replaceOnce(patched, 'this.subscriptions.push(a,n(()=>{s.dispose(),this.chunkedMessageSender.dispose(t)}))',
     'this.subscriptions.push(a,n(()=>{cancelCodexUiRetry?.(),s.dispose(),this.chunkedMessageSender.dispose(t)}))',
     'отмена повтора при закрытии редактора');
+  return addPlanShortcutMeta(patched);
+}
+
+function addPlanShortcutMeta(source) {
+  const fragment = 'if(n){let o=this.initialRouteMetaTag(n);o!=null&&r.push(o)}';
+  const meta = `;if(Object.hasOwn(this.editorPanels.get(n)??{},"codexUiThreadId"))r.push('<meta name="${PLAN_SHORTCUT_META}">')`;
+  return replaceOnce(source, fragment, `${fragment.slice(0, -1)}${meta}}`, 'маркер хоткея во вкладке адаптации');
 }
 
 function transformWebview(source) {
@@ -189,6 +198,29 @@ function transformWebview(source) {
   const fragment = 'let T=w,E=i.value.routeKind===`local-thread`||i.value.routeKind===`client-local-thread`;if(l!=null&&o==null&&u==null)';
   const effect = `\n/* ${PATCH_MARKER} */ (0,Q.useEffect)(()=>{if(E&&o!=null&&document.querySelector('meta[name="initial-route"]')?.content.startsWith('/extension/panel/new?codexUiTab='))Jt.dispatchMessage('codex-history-local-thread',{threadId:o})},[E,o]);\n`;
   return replaceOnce(source, fragment, fragment.replace(';if(', `;${effect}if(`), 'фактический идентификатор разговора в веб-представлении');
+}
+
+function handlePlanShortcut(event, enabled, togglePlanMode) {
+  if (!enabled || event.defaultPrevented || event.key !== 'Tab' || !event.shiftKey
+    || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+  if (!(event.target instanceof Element) || !event.target.closest('[data-codex-composer]')
+    || event.target.closest('[data-codex-composer-root]') !== event.currentTarget) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) togglePlanMode();
+}
+
+function transformComposer(source) {
+  const fragment = 'let Yi;return t[261]!==Ut.kind||t[262]!==ci||t[263]!==di||t[264]!==hi||t[265]!==gi||t[266]!==Ji?(Yi=(0,Q.jsxs)(`div`,{className:ci,ref:di,"data-codex-composer-root":``,"data-composer-placement":fi,children:[hi,gi,Ji]}),t[261]=Ut.kind,t[262]=ci,t[263]=di,t[264]=hi,t[265]=gi,t[266]=Ji,t[267]=Yi):Yi=t[267],Yi}';
+  // Cr and X are the enabled flag and callback registered for composer.togglePlanMode.
+  const replacement = fragment
+    .replace('t[266]!==Ji?', 't[266]!==Ji||t[268]!==Cr||t[269]!==X?')
+    .replace('ref:di,', `ref:di,onKeyDown:document.querySelector('meta[name="${PLAN_SHORTCUT_META}"]')?event=>handlePlanShortcut(event,Cr,X):undefined,`)
+    .replace('t[267]=Yi)', 't[267]=Yi,t[268]=Cr,t[269]=X)');
+  const patched = replaceOnce(source, 'function Er(e){let t=(0,kr.c)(268),',
+    `${handlePlanShortcut.toString()}\nfunction Er(e){let t=(0,kr.c)(270),`, 'кэш редактора ввода');
+  return replaceOnce(patched, fragment, replacement, 'Shift+Tab в редакторе ввода');
 }
 
 function transformManifest(source) {
@@ -212,30 +244,35 @@ function readNativeFiles(extensionDir) {
   if (manifest.version !== SUPPORTED_VERSION) {
     throw new Error(`Установлен Codex ${manifest.version}; комплект проверен с ${SUPPORTED_VERSION}. Нужна адаптация патча к новой версии. Файлы не изменены.`);
   }
-  return [EDITOR, WEBVIEW, MANIFEST].map((relative) => {
+  return [EDITOR, WEBVIEW, COMPOSER, MANIFEST].map((relative) => {
     const file = path.join(extensionDir, relative);
     const original = fs.readFileSync(file);
     const checksum = sha256(original);
     const accepted = compatibility.files[relative];
-    if (checksum !== accepted.original && checksum !== accepted.patched) {
+    const previouslyPatched = relative === EDITOR && checksum === accepted.previousPatched;
+    if (checksum !== accepted.original && checksum !== accepted.patched && !previouslyPatched) {
       throw new Error(`Контрольная сумма ${relative} не совпала с поддерживаемой сборкой Codex. Файлы не изменены.`);
     }
-    return { relative, file, original, alreadyPatched: checksum === accepted.patched };
+    return { relative, file, original, alreadyPatched: checksum === accepted.patched, previouslyPatched };
   });
 }
 
 function preparePatch(extensionDir) {
-  const transforms = { [EDITOR]: transformExtension, [WEBVIEW]: transformWebview, [MANIFEST]: transformManifest };
+  const transforms = { [EDITOR]: transformExtension, [WEBVIEW]: transformWebview, [COMPOSER]: transformComposer, [MANIFEST]: transformManifest };
   const files = readNativeFiles(extensionDir).map((entry) => {
-    const next = entry.alreadyPatched ? entry.original : Buffer.from(transforms[entry.relative](entry.original.toString('utf8')));
+    const transform = entry.previouslyPatched ? addPlanShortcutMeta : transforms[entry.relative];
+    const next = entry.alreadyPatched ? entry.original : Buffer.from(transform(entry.original.toString('utf8')));
     if (sha256(next) !== compatibility.files[entry.relative].patched) {
       throw new Error(`Результат патча ${entry.relative} отличается от проверенной сборки. Файлы не изменены.`);
     }
     return { ...entry, next };
   });
-  new vm.Script(files[0].next.toString('utf8'), { filename: files[0].file });
-  const syntax = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: files[1].next });
-  if (syntax.status !== 0) throw new Error('Проверка синтаксиса веб-представления Codex не прошла. Файлы не изменены.');
+  const editor = files.find(({ relative }) => relative === EDITOR);
+  new vm.Script(editor.next.toString('utf8'), { filename: editor.file });
+  for (const { relative, next } of files.filter(({ relative }) => relative === WEBVIEW || relative === COMPOSER)) {
+    const syntax = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: next });
+    if (syntax.status !== 0) throw new Error(`Проверка синтаксиса ${relative} не прошла. Файлы не изменены.`);
+  }
   return files;
 }
 
@@ -333,5 +370,5 @@ if (require.main === module) {
 
 module.exports = {
   SUPPORTED_VERSION, applyPatch, backupNativeFiles, preparePatch, restoreBackup, writeNativeFiles,
-  transformExtension, transformManifest, transformWebview,
+  transformExtension, transformManifest, transformWebview, transformComposer,
 };

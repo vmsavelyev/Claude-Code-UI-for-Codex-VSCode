@@ -2,7 +2,7 @@
   "name": "codex-history-ui",
   "displayName": "Codex History UI",
   "description": "История, группы, архив, аккаунт и диагностика Codex для VS Code.",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "publisher": "slava-local",
   "private": true,
   "engines": {
