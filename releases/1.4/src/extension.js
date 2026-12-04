@@ -6,6 +6,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
 const { EventEmitter } = require('events');
+const { setTimeout: delay } = require('timers/promises');
 const { AccountViewProvider } = require('./account-view');
 
 const { version: EXTENSION_VERSION } = require('./package.json');
@@ -98,8 +99,8 @@ class CodexRpcClient extends EventEmitter {
 
   async start() {
     if (this.disposed) throw new Error('Соединение Codex закрыто.');
-    if (this.child) return;
     if (this.startPromise) return this.startPromise;
+    if (this.child) return;
     this.startPromise = this.startProcess().finally(() => {
       this.startPromise = null;
     });
@@ -119,19 +120,28 @@ class CodexRpcClient extends EventEmitter {
     child.stderr.on('data', () => {
       this.output.appendLine(`${new Date().toISOString()} app-server: получено диагностическое сообщение stderr`);
     });
-    child.on('error', (error) => this.handleExit(error));
-    child.on('exit', (code, signal) => this.handleExit(new Error(`app-server завершён: code=${code}, signal=${signal}`)));
-    await this.rawRequest('initialize', {
-      clientInfo: {
-        name: 'codex_history_ui',
-        title: 'Codex History UI',
-        version: EXTENSION_VERSION,
-      },
-      capabilities: {
-        experimentalApi: true,
-      },
-    }, 15000);
-    this.send({ method: 'initialized', params: {} });
+    const handleExit = (error) => {
+      if (this.child === child) this.handleExit(error);
+    };
+    child.on('error', handleExit);
+    child.on('exit', (code, signal) => handleExit(new Error(`app-server завершён: code=${code}, signal=${signal}`)));
+    try {
+      await this.rawRequest('initialize', {
+        clientInfo: {
+          name: 'codex_history_ui',
+          title: 'Codex History UI',
+          version: EXTENSION_VERSION,
+        },
+        capabilities: {
+          experimentalApi: true,
+        },
+      }, 15000);
+      this.send({ method: 'initialized', params: {} });
+    } catch (error) {
+      handleExit(error);
+      child.kill();
+      throw error;
+    }
     this.output.appendLine(`${new Date().toISOString()} app-server: соединение инициализировано`);
   }
 
@@ -775,6 +785,46 @@ function selectedChatNodes(item, views) {
   return [...unique.values()];
 }
 
+function createThreadTitles(client) {
+  const event = 'slava.codex.threadTitle.v1';
+  const titles = new Map();
+  const pending = new Map();
+  const get = (threadId) => titles.get(threadId)?.title;
+
+  function publish(thread, fallback = false) {
+    const name = cleanLabel(thread?.name, '');
+    const title = name || cleanLabel(thread?.preview, '');
+    const id = thread?.id;
+    if (!id || !title) return;
+    const previous = titles.get(id);
+    if (previous?.name && (fallback || !name)) return;
+    if (previous && !previous.fallback && fallback && !name) return;
+    if (previous?.title === title && previous.name === name && previous.fallback === fallback) return;
+    titles.set(id, { title, name, fallback });
+    if (previous?.title !== title) process.emit(event, { threadId: id, title });
+  }
+
+  function load(threadId) {
+    if (pending.has(threadId)) return pending.get(threadId);
+    const request = (async () => {
+      for (let attempt = 0; attempt < 2 && !client.disposed; attempt++) {
+        const previous = titles.get(threadId);
+        const result = await client.request('thread/read', { threadId, includeTurns: false }, 5000).catch(() => null);
+        if (client.disposed) return;
+        const current = titles.get(threadId);
+        if (current !== previous && current?.name && !current.fallback) return;
+        if (result?.thread?.id === threadId) publish(result.thread);
+        if (titles.get(threadId)?.name) return;
+        if (attempt === 0) await delay(750);
+      }
+    })().finally(() => pending.delete(threadId));
+    pending.set(threadId, request);
+    return request;
+  }
+
+  return { get, publish, load };
+}
+
 async function activate(context) {
   const openaiExtension = vscode.extensions.getExtension(OPENAI_EXTENSION_ID);
   if (!openaiExtension) {
@@ -786,16 +836,14 @@ async function activate(context) {
   const client = new CodexRpcClient(binary, output);
   const diagnostics = new RequestDiagnostics(client, output);
   const history = new HistoryProvider(client, context, diagnostics);
-  const titleEvent = 'slava.codex.threadTitle.v1';
-  const titles = process[Symbol.for(titleEvent)] = new Map();
+  const titles = createThreadTitles(client);
+  let publishedActiveThreads;
+  let publishedArchivedThreads;
   context.subscriptions.push(history.onDidChangeTreeData(() => {
-    for (const thread of [...history.activeThreads, ...history.archivedThreads]) {
-      const title = thread.name || thread.preview;
-      if (thread.id && title && titles.get(thread.id) !== title) {
-        titles.set(thread.id, title);
-        process.emit(titleEvent, { threadId: thread.id, title });
-      }
-    }
+    if (publishedActiveThreads === history.activeThreads && publishedArchivedThreads === history.archivedThreads) return;
+    publishedActiveThreads = history.activeThreads;
+    publishedArchivedThreads = history.archivedThreads;
+    for (const thread of [...publishedActiveThreads, ...publishedArchivedThreads]) titles.publish(thread, true);
   }));
   const account = new AccountProvider(client);
   const accountViewProvider = new AccountViewProvider(account);
@@ -834,8 +882,12 @@ async function activate(context) {
     refreshDebounce = setTimeout(() => history.refresh({ quiet: true, stateDbOnly: true }), 250);
   };
   const metadataEvent = 'slava.codex.threadMetadata.v1';
-  process.on(metadataEvent, scheduleRefresh);
-  context.subscriptions.push({ dispose: () => process.off(metadataEvent, scheduleRefresh) });
+  const onNativeMetadata = ({ threadId, threadName } = {}) => {
+    titles.publish({ id: threadId, name: threadName });
+    scheduleRefresh();
+  };
+  process.on(metadataEvent, onNativeMetadata);
+  context.subscriptions.push({ dispose: () => process.off(metadataEvent, onNativeMetadata) });
 
   const nativeActivityEvent = 'slava.codex.threadStatus.v1';
   const onNativeActivity = ({ threadId, status }) => history.updateRuntimeStatus(threadId, status, 'editor-event');
@@ -855,7 +907,11 @@ async function activate(context) {
       if (account.visible) account.refresh(true);
       return;
     }
-    if (/^thread\/(name\/updated|archived|unarchived|section\/changed|started|closed)$/.test(method)) scheduleRefresh();
+    if (method === 'thread/name/updated') {
+      onNativeMetadata(params);
+      return;
+    }
+    if (/^thread\/(archived|unarchived|section\/changed|started|closed)$/.test(method)) scheduleRefresh();
   });
   client.on('disconnect', () => {
     history.error = new Error('Локальный Codex временно недоступен.');
@@ -885,18 +941,38 @@ async function activate(context) {
 
   const resolveRestoredTabs = async () => {
     if (!uiEnabled()) return;
+    const activeGroup = vscode.window.tabGroups.activeTabGroup;
+    let selectedTab = activeGroup.activeTab;
+    let lastRestoredKey;
     const tabs = tabsInWindow();
     for (const { group, tab } of tabs) {
       const uri = uriFromTab(tab);
       const key = uri?.toString();
       if (!uri || uri.scheme !== CODEX_URI_SCHEME || uri.authority !== CODEX_URI_AUTHORITY ||
-          resolvedRestoredTabs.has(key) || !vscode.window.tabGroups.all.includes(group) || !group.tabs.includes(tab)) continue;
+          resolvedRestoredTabs.has(key) || !vscode.window.tabGroups.all.includes(group)) continue;
+      const currentTab = group.tabs.find((candidate) => uriFromTab(candidate)?.toString() === key);
+      if (!currentTab) continue;
+      if (group === activeGroup && uriFromTab(group.activeTab)?.toString() !== lastRestoredKey) {
+        selectedTab = group.activeTab;
+      }
       resolvedRestoredTabs.add(key);
       try {
-        await activateCodexEditor(uri, { viewColumn: group.viewColumn, preserveFocus: true, preview: tab.isPreview });
+        await activateCodexEditor(uri, { viewColumn: group.viewColumn, preserveFocus: true, preview: currentTab.isPreview });
+        if (group === activeGroup) lastRestoredKey = key;
       } catch (error) {
         resolvedRestoredTabs.delete(key);
         output.appendLine(`${new Date().toISOString()} restored-tab-activation error=${error.name || 'Error'}`);
+      }
+    }
+    if (lastRestoredKey && vscode.window.tabGroups.activeTabGroup === activeGroup
+      && uriFromTab(activeGroup.activeTab)?.toString() === lastRestoredKey
+      && activeGroup.activeTab !== selectedTab) {
+      const index = activeGroup.tabs.indexOf(selectedTab);
+      if (index >= 0) {
+        // Opening a custom editor can select its tab even with preserveFocus.
+        await vscode.commands.executeCommand('workbench.action.openEditorAtIndex', index).then(undefined, (error) => {
+          output.appendLine(`${new Date().toISOString()} restored-tab-selection error=${error.name || 'Error'}`);
+        });
       }
     }
   };
@@ -981,6 +1057,7 @@ async function activate(context) {
     if (name === undefined || name.trim() === current) return;
     try {
       await client.request('thread/name/set', { threadId: thread.id, name: name.trim() });
+      titles.publish({ id: thread.id, name });
       await history.refresh({ quiet: true, stateDbOnly: true });
     } catch (error) {
       vscode.window.showErrorMessage(`Не удалось переименовать чат. Прежнее название сохранено: ${error.message}`);
@@ -1062,6 +1139,7 @@ async function activate(context) {
   resolveActiveRestoredTab().then(resolveRestoredTabs);
   history.refresh({ quiet: true });
   account.refresh(true);
+  return { threadTitles: { get: titles.get, load: titles.load } };
 }
 
 function deactivate() {}

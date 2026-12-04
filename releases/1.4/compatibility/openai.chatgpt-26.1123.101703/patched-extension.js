@@ -1674,7 +1674,14 @@ function isCodexUiThreadId(threadId) {
   return typeof threadId === 'string' && /^[a-zA-Z0-9_-]+$/.test(threadId);
 }
 function publishNativeActivity(message) {
-  if (message.method === 'thread/name/updated' || message.method === 'thread/started') {
+  if (message.method === 'thread/name/updated') {
+    const { threadId, threadName } = message.params || {};
+    if (isCodexUiThreadId(threadId) && typeof threadName === 'string') {
+      process.emit('slava.codex.threadMetadata.v1', { threadId, threadName });
+    }
+    return;
+  }
+  if (message.method === 'thread/started') {
     process.emit('slava.codex.threadMetadata.v1');
     return;
   }
@@ -1695,7 +1702,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   const route = dL(document.uri);
   if (route == null) throw new Error('Invalid Codex conversation URI.');
   const companion = dt.extensions.getExtension('slava-local.codex-history-ui');
-  await companion?.activate();
+  const companionApi = await companion?.activate();
   if (token.isCancellationRequested) return;
 
   const uri = document.uri.toString();
@@ -1706,9 +1713,8 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   const savedId = canBind ? process[Symbol.for(tabKey)]?.get(uri) : null;
   const restoredId = isCodexUiThreadId(savedId) ? savedId : null;
   const threadId = route.conversationId ?? restoredId;
-  const getTitle = (id) => process[Symbol.for(titleKey)]?.get(id);
 
-  panel.title = L3e(getTitle(threadId));
+  panel.title = L3e();
   panel.iconPath = {
     light: dt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-black.svg'),
     dark: dt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-white.svg'),
@@ -1719,6 +1725,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
     initialRoute: restoredId ? `/local/${restoredId}` : route.path,
     codexUiUri: canBind ? uri : null,
     codexUiThreadId: threadId,
+    titleProvider: companionApi?.threadTitles,
   };
   provider.editorPanels.set(panel, entry);
   provider.registerOnDidDisposeForWebviewPanel(panel, threadId);
@@ -1728,27 +1735,31 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   };
   process.on(titleKey, updateTitle);
   panel.onDidDispose(() => process.off(titleKey, updateTitle));
+  loadCodexUiTitle(panel, entry);
 
   await provider.initializeWebview(panel.webview, 'panel', panel.onDidDispose, () => provider.onPanelReady(panel));
   if (threadId == null || token.isCancellationRequested || !provider.isPanelAlive(panel)) return;
   provider.codexMcpConnection.getConversationSummary(threadId).then(({ summary }) => {
     if (token.isCancellationRequested || !provider.isPanelAlive(panel)) return;
-    const title = getTitle(threadId) ?? summary.preview;
-    panel.title = L3e(title);
+    const savedTitle = entry.titleProvider?.get(threadId);
+    const title = savedTitle ?? summary.preview;
+    if (!savedTitle && title) panel.title = L3e(title);
     provider.chatSessionItemProvider?.registerPendingConversation({
       conversationId: threadId,
       resource: document.uri,
       label: title ?? undefined,
       modelProvider: summary.modelProvider,
     }, { markInProgress: false, onlyIfMissing: true });
-    if (!title) return provider.previewLoader.fetchConversationPreviews().then((previews) => {
-      if (!token.isCancellationRequested && provider.isPanelAlive(panel)) {
-        panel.title = L3e(getTitle(threadId) ?? previews.get(threadId));
-      }
-    });
-  }).catch(() => provider.logger.warning('Codex History UI could not load the conversation title', {
+  }).catch(() => provider.logger.warning('Codex History UI could not load the native conversation summary', {
     safe: { patch: 'codex_ui_patch_v2' }, sensitive: {},
   }));
+}
+function loadCodexUiTitle(panel, entry) {
+  const { codexUiThreadId, titleProvider } = entry;
+  if (codexUiThreadId == null || !titleProvider) return;
+  const cachedTitle = titleProvider.get(codexUiThreadId);
+  if (cachedTitle) panel.title = L3e(cachedTitle);
+  void titleProvider.load(codexUiThreadId);
 }
 function bindCodexUiThread(provider, webview, threadId) {
   if (!isCodexUiThreadId(threadId)) return;
@@ -1757,8 +1768,7 @@ function bindCodexUiThread(provider, webview, threadId) {
   if (!entry?.codexUiUri || entry.codexUiThreadId != null || !provider.isPanelAlive(panel)) return;
   entry.codexUiThreadId = threadId;
   entry.initialRoute = `/local/${threadId}`;
-  const title = process[Symbol.for('slava.codex.threadTitle.v1')]?.get(threadId);
-  if (title) panel.title = L3e(title);
+  loadCodexUiTitle(panel, entry);
   process.emit('slava.codex.tabThreads.v1', { uri: entry.codexUiUri, threadId });
 }
 function warnOnSlowRenderer(webview, monitor, role, version, details) {

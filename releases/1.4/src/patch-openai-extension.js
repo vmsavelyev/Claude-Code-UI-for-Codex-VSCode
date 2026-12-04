@@ -38,7 +38,14 @@ function isCodexUiThreadId(threadId) {
 }
 
 function publishNativeActivity(message) {
-  if (message.method === 'thread/name/updated' || message.method === 'thread/started') {
+  if (message.method === 'thread/name/updated') {
+    const { threadId, threadName } = message.params || {};
+    if (isCodexUiThreadId(threadId) && typeof threadName === 'string') {
+      process.emit('slava.codex.threadMetadata.v1', { threadId, threadName });
+    }
+    return;
+  }
+  if (message.method === 'thread/started') {
     process.emit('slava.codex.threadMetadata.v1');
     return;
   }
@@ -60,7 +67,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   const route = dL(document.uri);
   if (route == null) throw new Error('Invalid Codex conversation URI.');
   const companion = dt.extensions.getExtension('slava-local.codex-history-ui');
-  await companion?.activate();
+  const companionApi = await companion?.activate();
   if (token.isCancellationRequested) return;
 
   const uri = document.uri.toString();
@@ -71,9 +78,8 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   const savedId = canBind ? process[Symbol.for(tabKey)]?.get(uri) : null;
   const restoredId = isCodexUiThreadId(savedId) ? savedId : null;
   const threadId = route.conversationId ?? restoredId;
-  const getTitle = (id) => process[Symbol.for(titleKey)]?.get(id);
 
-  panel.title = L3e(getTitle(threadId));
+  panel.title = L3e();
   panel.iconPath = {
     light: dt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-black.svg'),
     dark: dt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-white.svg'),
@@ -84,6 +90,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
     initialRoute: restoredId ? `/local/${restoredId}` : route.path,
     codexUiUri: canBind ? uri : null,
     codexUiThreadId: threadId,
+    titleProvider: companionApi?.threadTitles,
   };
   provider.editorPanels.set(panel, entry);
   provider.registerOnDidDisposeForWebviewPanel(panel, threadId);
@@ -93,27 +100,32 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   };
   process.on(titleKey, updateTitle);
   panel.onDidDispose(() => process.off(titleKey, updateTitle));
+  loadCodexUiTitle(panel, entry);
 
   await provider.initializeWebview(panel.webview, 'panel', panel.onDidDispose, () => provider.onPanelReady(panel));
   if (threadId == null || token.isCancellationRequested || !provider.isPanelAlive(panel)) return;
   provider.codexMcpConnection.getConversationSummary(threadId).then(({ summary }) => {
     if (token.isCancellationRequested || !provider.isPanelAlive(panel)) return;
-    const title = getTitle(threadId) ?? summary.preview;
-    panel.title = L3e(title);
+    const savedTitle = entry.titleProvider?.get(threadId);
+    const title = savedTitle ?? summary.preview;
+    if (!savedTitle && title) panel.title = L3e(title);
     provider.chatSessionItemProvider?.registerPendingConversation({
       conversationId: threadId,
       resource: document.uri,
       label: title ?? undefined,
       modelProvider: summary.modelProvider,
     }, { markInProgress: false, onlyIfMissing: true });
-    if (!title) return provider.previewLoader.fetchConversationPreviews().then((previews) => {
-      if (!token.isCancellationRequested && provider.isPanelAlive(panel)) {
-        panel.title = L3e(getTitle(threadId) ?? previews.get(threadId));
-      }
-    });
-  }).catch(() => provider.logger.warning('Codex History UI could not load the conversation title', {
+  }).catch(() => provider.logger.warning('Codex History UI could not load the native conversation summary', {
     safe: { patch: 'codex_ui_patch_v2' }, sensitive: {},
   }));
+}
+
+function loadCodexUiTitle(panel, entry) {
+  const { codexUiThreadId, titleProvider } = entry;
+  if (codexUiThreadId == null || !titleProvider) return;
+  const cachedTitle = titleProvider.get(codexUiThreadId);
+  if (cachedTitle) panel.title = L3e(cachedTitle);
+  void titleProvider.load(codexUiThreadId);
 }
 
 function bindCodexUiThread(provider, webview, threadId) {
@@ -123,8 +135,7 @@ function bindCodexUiThread(provider, webview, threadId) {
   if (!entry?.codexUiUri || entry.codexUiThreadId != null || !provider.isPanelAlive(panel)) return;
   entry.codexUiThreadId = threadId;
   entry.initialRoute = `/local/${threadId}`;
-  const title = process[Symbol.for('slava.codex.threadTitle.v1')]?.get(threadId);
-  if (title) panel.title = L3e(title);
+  loadCodexUiTitle(panel, entry);
   process.emit('slava.codex.tabThreads.v1', { uri: entry.codexUiUri, threadId });
 }
 
@@ -152,10 +163,11 @@ function warnOnSlowRenderer(webview, monitor, role, version, details) {
   return cancel;
 }
 
+const editorTitleHelpers = [publishNativeActivity, resolveCodexUiEditor, loadCodexUiTitle, bindCodexUiThread]
+  .map((helper) => helper.toString()).join('\n');
+
 function transformExtension(source) {
-  const helpers = [
-    codexUiEnabled, isCodexUiThreadId, publishNativeActivity, resolveCodexUiEditor, bindCodexUiThread, warnOnSlowRenderer,
-  ].map((helper) => helper.toString()).join('\n');
+  const helpers = [codexUiEnabled, isCodexUiThreadId, editorTitleHelpers, warnOnSlowRenderer].join('\n');
   let patched = replaceOnce(source, 'function L3e(e){', `/* ${PATCH_MARKER} */\n${helpers}\nfunction L3e(e){`, 'вспомогательные функции редактора');
   patched = replaceOnce(patched, 'async resolveCustomEditor(t,r,n){let o=dL(t.uri);',
     'async resolveCustomEditor(t,r,n){if(codexUiEnabled())return resolveCodexUiEditor(this,t,r,n);let o=dL(t.uri);',
@@ -185,6 +197,18 @@ function transformExtension(source) {
     'this.subscriptions.push(a,n(()=>{cancelCodexUiRetry?.(),s.dispose(),this.chunkedMessageSender.dispose(t)}))',
     'отмена повтора при закрытии редактора');
   return addPlanShortcutMeta(patched);
+}
+
+function upgradePatchedEditor(source) {
+  const firstHelper = 'function publishNativeActivity(';
+  const nextHelper = 'function warnOnSlowRenderer(';
+  const start = source.indexOf(firstHelper);
+  const end = source.indexOf(nextHelper);
+  if (start === -1 || end <= start || source.indexOf(firstHelper, start + 1) !== -1
+    || source.indexOf(nextHelper, end + 1) !== -1) {
+    throw new Error('Не найдены уникальные границы прежнего патча редактора. Файлы не изменены.');
+  }
+  return replaceOnce(source, source.slice(start, end), `${editorTitleHelpers}\n`, 'обновление заголовков вкладок');
 }
 
 function addPlanShortcutMeta(source) {
@@ -249,17 +273,19 @@ function readNativeFiles(extensionDir) {
     const original = fs.readFileSync(file);
     const checksum = sha256(original);
     const accepted = compatibility.files[relative];
-    if (checksum !== accepted.original && checksum !== accepted.patched) {
+    const previouslyPatched = relative === EDITOR && checksum === accepted.previousPatched;
+    if (checksum !== accepted.original && checksum !== accepted.patched && !previouslyPatched) {
       throw new Error(`Контрольная сумма ${relative} не совпала с поддерживаемой сборкой Codex. Файлы не изменены.`);
     }
-    return { relative, file, original, alreadyPatched: checksum === accepted.patched };
+    return { relative, file, original, alreadyPatched: checksum === accepted.patched, previouslyPatched };
   });
 }
 
 function preparePatch(extensionDir) {
   const transforms = { [EDITOR]: transformExtension, [WEBVIEW]: transformWebview, [COMPOSER]: transformComposer, [MANIFEST]: transformManifest };
   const files = readNativeFiles(extensionDir).map((entry) => {
-    const next = entry.alreadyPatched ? entry.original : Buffer.from(transforms[entry.relative](entry.original.toString('utf8')));
+    const transform = entry.previouslyPatched ? upgradePatchedEditor : transforms[entry.relative];
+    const next = entry.alreadyPatched ? entry.original : Buffer.from(transform(entry.original.toString('utf8')));
     if (sha256(next) !== compatibility.files[entry.relative].patched) {
       throw new Error(`Результат патча ${entry.relative} отличается от проверенной сборки. Файлы не изменены.`);
     }
