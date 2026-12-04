@@ -12,9 +12,14 @@ const SUPPORTED_VERSION = compatibility.version;
 const EDITOR = 'out/extension.js';
 const WEBVIEW = 'webview/assets/local-conversation-page-8246d41a3f39.js';
 const COMPOSER = 'webview/assets/codex-composer-adapter-f59322b8bafe.js';
+const COMPOSER_CONTENT = 'webview/assets/composer-content-2f5df537fc20.js';
 const MANIFEST = 'package.json';
 const PATCH_MARKER = 'codex_ui_patch_v2';
 const PLAN_SHORTCUT_META = 'codex-history-plan-shortcut';
+const SHADOWROCKET_META = 'codex-history-shadowrocket';
+const SHADOWROCKET_CHECK = 'codex-history-shadowrocket-check';
+const SHADOWROCKET_RESULT = 'codex-history-shadowrocket-result';
+const SHADOWROCKET_STATUS_ERROR = 'Не удалось проверить статус ShadowRocket. Запрос не отправлен';
 
 function sha256(content) {
   return crypto.createHash('sha256').update(content).digest('hex');
@@ -196,7 +201,7 @@ function transformExtension(source) {
   patched = replaceOnce(patched, 'this.subscriptions.push(a,n(()=>{s.dispose(),this.chunkedMessageSender.dispose(t)}))',
     'this.subscriptions.push(a,n(()=>{cancelCodexUiRetry?.(),s.dispose(),this.chunkedMessageSender.dispose(t)}))',
     'отмена повтора при закрытии редактора');
-  return addPlanShortcutMeta(patched);
+  return transformVpnExtension(addPlanShortcutMeta(patched));
 }
 
 function upgradePatchedEditor(source) {
@@ -215,6 +220,57 @@ function addPlanShortcutMeta(source) {
   const fragment = 'if(n){let o=this.initialRouteMetaTag(n);o!=null&&r.push(o)}';
   const meta = `;if(Object.hasOwn(this.editorPanels.get(n)??{},"codexUiThreadId"))r.push('<meta name="${PLAN_SHORTCUT_META}">')`;
   return replaceOnce(source, fragment, `${fragment.slice(0, -1)}${meta}}`, 'маркер хоткея во вкладке адаптации');
+}
+
+function shadowrocketStatus(output) {
+  const [header, ...services] = output.trim().split(/\r?\n/);
+  if (!header.startsWith('Available network connection services in the current set')) return 'unknown';
+  const provider = /\[VPN:com\.liguangming\.Shadowrocket\]\s*$/;
+  const statuses = services.filter((line) => provider.test(line))
+    .map((line) => /^\s*\*?\s*\(([^)]+)\)/.exec(line)?.[1]);
+  if (statuses.includes('Connected')) return 'connected';
+  if (statuses.some((status) => !['Disconnected', 'Connecting', 'Disconnecting', 'Reasserting', 'Invalid'].includes(status))) {
+    return 'unknown';
+  }
+  return 'disconnected';
+}
+
+async function handleShadowrocketCheck(provider, webview, requestId) {
+  if (process.platform !== 'darwin' || !Number.isSafeInteger(requestId) || requestId < 1) return;
+  const panel = provider.findPanelByWebview(webview);
+  if (!Object.hasOwn(provider.editorPanels.get(panel) ?? {}, 'codexUiThreadId')) return;
+
+  const status = await new Promise((resolve) => {
+    require('node:child_process').execFile('/usr/sbin/scutil', ['--nc', 'list'], {
+      encoding: 'utf8',
+      env: { ...process.env, LC_ALL: 'C' },
+      timeout: 2000,
+    }, (error, output) => resolve(error ? 'unknown' : shadowrocketStatus(output)));
+  });
+  if (!provider.isPanelAlive(panel)) return;
+  provider.postMessageToWebview(webview, { type: SHADOWROCKET_RESULT, requestId, status });
+  if (status !== 'connected') {
+    void dt.window.showWarningMessage(status === 'disconnected'
+      ? 'VPN ShadowRocket не включен, поэтому запрос не отправлен'
+      : SHADOWROCKET_STATUS_ERROR);
+  }
+}
+
+function transformVpnExtension(source) {
+  const helpers = [
+    `const SHADOWROCKET_RESULT = ${JSON.stringify(SHADOWROCKET_RESULT)};`,
+    `const SHADOWROCKET_STATUS_ERROR = ${JSON.stringify(SHADOWROCKET_STATUS_ERROR)};`,
+    shadowrocketStatus.toString(),
+    handleShadowrocketCheck.toString(),
+  ].join('\n');
+  let patched = replaceOnce(source, 'function L3e(e){', `${helpers}\nfunction L3e(e){`, 'проверка состояния Shadowrocket');
+  const nativeMessage = 'async handleMessage(t,r){switch(r.type){case"codex-history-local-thread":';
+  patched = replaceOnce(patched, nativeMessage, nativeMessage.replace('case"codex-history-local-thread":',
+    `case"${SHADOWROCKET_CHECK}":await handleShadowrocketCheck(this,t,r.requestId);break;case"codex-history-local-thread":`),
+  'запрос проверки Shadowrocket');
+  const planMeta = `r.push('<meta name="${PLAN_SHORTCUT_META}">')`;
+  return replaceOnce(patched, planMeta, `{${planMeta};if(process.platform==="darwin")r.push('<meta name="${SHADOWROCKET_META}">')}`,
+    'маркер проверки Shadowrocket во вкладке адаптации');
 }
 
 function transformWebview(source) {
@@ -247,6 +303,79 @@ function transformComposer(source) {
   return replaceOnce(patched, fragment, replacement, 'Shift+Tab в редакторе ввода');
 }
 
+function requestShadowrocketStatus(bus, requestId) {
+  return new Promise((resolve) => {
+    const finish = (status) => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(status);
+    };
+    const unsubscribe = bus.subscribe(SHADOWROCKET_RESULT, (message) => {
+      if (message.requestId === requestId) finish(message.status);
+    });
+    const timer = setTimeout(() => finish(null), 3000);
+    try {
+      bus.dispatchMessage(SHADOWROCKET_CHECK, { requestId });
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+async function submitAfterShadowrocketCheck(view, readDraft, submit, showStatusError) {
+  if (codexVpnChecks.has(view)) return;
+  codexVpnChecks.add(view);
+  try {
+    const draft = readDraft();
+    const status = await requestShadowrocketStatus(Xi, ++codexVpnRequestId);
+    if (view.isDestroyed || !view.dom.isConnected) return;
+    if (readDraft().some((value, index) => !Object.is(value, draft[index]))) return;
+    if (status === null) showStatusError(SHADOWROCKET_STATUS_ERROR);
+    if (status === 'connected') return submit();
+  } finally {
+    codexVpnChecks.delete(view);
+  }
+}
+
+function transformComposerContent(source, reverse = false) {
+  const helpers = [
+    `const SHADOWROCKET_CHECK = ${JSON.stringify(SHADOWROCKET_CHECK)};`,
+    `const SHADOWROCKET_RESULT = ${JSON.stringify(SHADOWROCKET_RESULT)};`,
+    `const SHADOWROCKET_STATUS_ERROR = ${JSON.stringify(SHADOWROCKET_STATUS_ERROR)};`,
+    'const codexVpnChecks = new WeakSet();',
+    'let codexVpnRequestId = 0;',
+    requestShadowrocketStatus.toString(),
+    submitAfterShadowrocketCheck.toString(),
+  ].join('\n');
+  // qn is the composer controller, W its scope and hd the current submit target key.
+  const guardedSubmit = `const readCodexVpnDraft=V(()=>[qn.view,qn.view.state.doc,W,hd,W.get(codexVpnDraft),W.get(ES),W.get(Wx)]);
+const guardCodexVpnSubmit=V(submit=>document.querySelector('meta[name="${SHADOWROCKET_META}"]')
+  ?submitAfterShadowrocketCheck(qn.view,readCodexVpnDraft,submit,message=>W.get(Uv).danger(message))
+  :submit());
+const submitWithShadowrocket=V((...args)=>guardCodexVpnSubmit(()=>uf(...args)));
+`;
+  const imports = 'import{$tt as nE';
+  const replacements = [
+    [imports, `import {z7 as codexVpnDraft} from './app-initial-27b45ff4c7f9.js';\n${helpers}\n${imports}`,
+      'вспомогательные функции проверки перед отправкой'],
+    ['let uf=V(lf);Hu(qn,!1);', `let uf=V(lf);\n${guardedSubmit}Hu(qn,!1);`, 'проверка Shadowrocket перед действием отправки'],
+    ['maybeSendQueuedSteerMessage:ip,submit:uf,submitButtonMode:wu',
+      'maybeSendQueuedSteerMessage:ip,submit:submitWithShadowrocket,submitButtonMode:wu', 'отправка из поля ввода'],
+    ['maybeSendQueuedSteerMessage:ip,realtimePhase:Zf,setSelectedCollaborationMode:S,stopRealtime:Qf,submit:uf',
+      'maybeSendQueuedSteerMessage:ip,realtimePhase:Zf,setSelectedCollaborationMode:S,stopRealtime:Qf,submit:submitWithShadowrocket',
+      'альтернативная отправка из поля ввода'],
+    ['onSubmit:()=>{Bx(ct,Vn),uf({focusComposerAfterSubmit:!0,navigation:`background`})}',
+      'onSubmit:()=>guardCodexVpnSubmit(()=>{Bx(ct,Vn),uf({focusComposerAfterSubmit:!0,navigation:`background`})})',
+      'отправка в фоновую вкладку с клавиатуры'],
+    ['let Fh;t[698]===uf?Fh=t[699]:(Fh=e=>uf({followUpGesture:`primary`,focusComposerAfterSubmit:!0},e),t[698]=uf,t[699]=Fh);',
+      'let Fh;t[698]===submitWithShadowrocket?Fh=t[699]:(Fh=e=>submitWithShadowrocket({followUpGesture:`primary`,focusComposerAfterSubmit:!0},e),t[698]=submitWithShadowrocket,t[699]=Fh);',
+      'кнопка отправки'],
+  ];
+  return replacements.reduce((result, [original, patched, label]) => reverse
+    ? replaceOnce(result, patched, original, label)
+    : replaceOnce(result, original, patched, label), source);
+}
+
 function transformManifest(source) {
   let patched = source;
   for (const [id, when] of [
@@ -260,7 +389,7 @@ function transformManifest(source) {
   return patched;
 }
 
-function readNativeFiles(extensionDir) {
+function readNativeFiles(extensionDir, { legacyBackup = false } = {}) {
   const manifest = JSON.parse(fs.readFileSync(path.join(extensionDir, MANIFEST), 'utf8'));
   if (manifest.name !== 'chatgpt' || manifest.publisher !== 'openai') {
     throw new Error('Выбранный каталог не является расширением openai.chatgpt.');
@@ -268,23 +397,34 @@ function readNativeFiles(extensionDir) {
   if (manifest.version !== SUPPORTED_VERSION) {
     throw new Error(`Установлен Codex ${manifest.version}; комплект проверен с ${SUPPORTED_VERSION}. Нужна адаптация патча к новой версии. Файлы не изменены.`);
   }
-  return [EDITOR, WEBVIEW, COMPOSER, MANIFEST].map((relative) => {
+  const relatives = [EDITOR, WEBVIEW, COMPOSER, MANIFEST];
+  if (!legacyBackup) relatives.push(COMPOSER_CONTENT);
+  return relatives.map((relative) => {
     const file = path.join(extensionDir, relative);
     const original = fs.readFileSync(file);
     const checksum = sha256(original);
     const accepted = compatibility.files[relative];
     const previouslyPatched = relative === EDITOR && checksum === accepted.previousPatched;
-    if (checksum !== accepted.original && checksum !== accepted.patched && !previouslyPatched) {
+    const beforeVpn = relative === EDITOR && checksum === accepted.beforeVpn;
+    if (checksum !== accepted.original && checksum !== accepted.patched && !previouslyPatched && !beforeVpn) {
       throw new Error(`Контрольная сумма ${relative} не совпала с поддерживаемой сборкой Codex. Файлы не изменены.`);
     }
-    return { relative, file, original, alreadyPatched: checksum === accepted.patched, previouslyPatched };
+    return { relative, file, original, alreadyPatched: checksum === accepted.patched, previouslyPatched, beforeVpn };
   });
 }
 
 function preparePatch(extensionDir) {
-  const transforms = { [EDITOR]: transformExtension, [WEBVIEW]: transformWebview, [COMPOSER]: transformComposer, [MANIFEST]: transformManifest };
+  const transforms = {
+    [EDITOR]: transformExtension,
+    [WEBVIEW]: transformWebview,
+    [COMPOSER]: transformComposer,
+    [COMPOSER_CONTENT]: transformComposerContent,
+    [MANIFEST]: transformManifest,
+  };
   const files = readNativeFiles(extensionDir).map((entry) => {
-    const transform = entry.previouslyPatched ? upgradePatchedEditor : transforms[entry.relative];
+    let transform = transforms[entry.relative];
+    if (entry.beforeVpn) transform = transformVpnExtension;
+    if (entry.previouslyPatched) transform = (source) => transformVpnExtension(upgradePatchedEditor(source));
     const next = entry.alreadyPatched ? entry.original : Buffer.from(transform(entry.original.toString('utf8')));
     if (sha256(next) !== compatibility.files[entry.relative].patched) {
       throw new Error(`Результат патча ${entry.relative} отличается от проверенной сборки. Файлы не изменены.`);
@@ -293,7 +433,7 @@ function preparePatch(extensionDir) {
   });
   const editor = files.find(({ relative }) => relative === EDITOR);
   new vm.Script(editor.next.toString('utf8'), { filename: editor.file });
-  for (const { relative, next } of files.filter(({ relative }) => relative === WEBVIEW || relative === COMPOSER)) {
+  for (const { relative, next } of files.filter(({ relative }) => relative.startsWith('webview/'))) {
     const syntax = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: next });
     if (syntax.status !== 0) throw new Error(`Проверка синтаксиса ${relative} не прошла. Файлы не изменены.`);
   }
@@ -373,8 +513,23 @@ function restoreBackup(backupDir) {
   const version = standalone ? metadata.version : metadata.codexVersion;
   const target = standalone ? metadata.sourceExtension : metadata.nativeTarget;
   if (version !== SUPPORTED_VERSION) throw new Error('Версия резервной копии не поддерживается этим восстановителем.');
-  const originals = readNativeFiles(standalone ? backupDir : path.join(backupDir, 'native'));
-  const files = readNativeFiles(target).map((entry, index) => ({ ...entry, next: originals[index].original }));
+  const backupNativeDir = standalone ? backupDir : path.join(backupDir, 'native');
+  const legacyBackup = !fs.existsSync(path.join(backupNativeDir, COMPOSER_CONTENT));
+  const originals = new Map(readNativeFiles(backupNativeDir, { legacyBackup })
+    .map(({ relative, original }) => [relative, original]));
+  const files = readNativeFiles(target).map((entry) => {
+    let next = originals.get(entry.relative);
+    // Earlier backups predate the composer content patch. Restore its verified original as well.
+    if (entry.relative === COMPOSER_CONTENT && legacyBackup) {
+      next = entry.alreadyPatched
+        ? Buffer.from(transformComposerContent(entry.original.toString('utf8'), true))
+        : entry.original;
+      if (sha256(next) !== compatibility.files[COMPOSER_CONTENT].original) {
+        throw new Error('Не удалось восстановить исходный редактор ввода. Файлы не изменены.');
+      }
+    }
+    return { ...entry, next };
+  });
   writeNativeFiles(files, backupDir);
   return target;
 }
@@ -394,5 +549,5 @@ if (require.main === module) {
 
 module.exports = {
   SUPPORTED_VERSION, applyPatch, backupNativeFiles, preparePatch, restoreBackup, writeNativeFiles,
-  transformExtension, transformManifest, transformWebview, transformComposer,
+  transformExtension, transformManifest, transformWebview, transformComposer, transformComposerContent,
 };

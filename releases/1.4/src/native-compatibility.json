@@ -3,8 +3,9 @@
   "files": {
     "out/extension.js": {
       "original": "c679ff4004db7b7f6c0bfc6a8323d73e6367255855d68b50219b27e0d0489d1c",
-      "patched": "dc0583ffa5296b6981056226e85ebb50141342bf9008a0e5f5b97fc37fa0692e",
-      "previousPatched": "107d5885cf5939122db4784b2be26c322d12c979f98d4d0bca13c48234a79bed"
+      "patched": "36bde5a47612486f123004a329cceb4393636e9b06f9209a16b1d1b0758dcd7e",
+      "previousPatched": "107d5885cf5939122db4784b2be26c322d12c979f98d4d0bca13c48234a79bed",
+      "beforeVpn": "dc0583ffa5296b6981056226e85ebb50141342bf9008a0e5f5b97fc37fa0692e"
     },
     "webview/assets/local-conversation-page-8246d41a3f39.js": {
       "original": "93739e16071f0480edc06c2716756e841f6653ba2e02238cf4f0b4345b362018",
@@ -17,6 +18,10 @@
     "package.json": {
       "original": "98da92a3deaf07ebea84e27f496fa1e907cf126f619531de7483463f4ef45d14",
       "patched": "d186f49fe11bbc652f4e19743ff8c5bb3f054c53807dbbdfbe8fdfbe153827d2"
+    },
+    "webview/assets/composer-content-2f5df537fc20.js": {
+      "original": "e3d355cf219e798ad5814a6f6c54740ae42d32bf756790a92fce550dc1565837",
+      "patched": "8a6b9f8b9e8b5ba6177acded9c8970a50acaf225a7d7bd48f776b9cbb1e8d4db"
     }
   }
 }
