@@ -10,8 +10,8 @@ const compatibility = require('./native-compatibility.json');
 
 const SUPPORTED_VERSION = compatibility.version;
 const EDITOR = 'out/extension.js';
-const WEBVIEW = 'webview/assets/local-conversation-page-43a85e579632.js';
-const COMPOSER = 'webview/assets/codex-composer-adapter-7dd0418b0096.js';
+const WEBVIEW = 'webview/assets/local-conversation-page-8246d41a3f39.js';
+const COMPOSER = 'webview/assets/codex-composer-adapter-f59322b8bafe.js';
 const MANIFEST = 'package.json';
 const PATCH_MARKER = 'codex_ui_patch_v2';
 const PLAN_SHORTCUT_META = 'codex-history-plan-shortcut';
@@ -29,8 +29,8 @@ function replaceOnce(source, fragment, replacement, label) {
 }
 
 function codexUiEnabled() {
-  return yt.workspace.getConfiguration('codexHistory').get('enabled', true)
-    && yt.extensions.getExtension('slava-local.codex-history-ui') != null;
+  return dt.workspace.getConfiguration('codexHistory').get('enabled', true)
+    && dt.extensions.getExtension('slava-local.codex-history-ui') != null;
 }
 
 function isCodexUiThreadId(threadId) {
@@ -57,9 +57,9 @@ function publishNativeActivity(message) {
 }
 
 async function resolveCodexUiEditor(provider, document, panel, token) {
-  const route = xq(document.uri);
+  const route = dL(document.uri);
   if (route == null) throw new Error('Invalid Codex conversation URI.');
-  const companion = yt.extensions.getExtension('slava-local.codex-history-ui');
+  const companion = dt.extensions.getExtension('slava-local.codex-history-ui');
   await companion?.activate();
   if (token.isCancellationRequested) return;
 
@@ -73,10 +73,10 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   const threadId = route.conversationId ?? restoredId;
   const getTitle = (id) => process[Symbol.for(titleKey)]?.get(id);
 
-  panel.title = Sct(getTitle(threadId));
+  panel.title = L3e(getTitle(threadId));
   panel.iconPath = {
-    light: yt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-black.svg'),
-    dark: yt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-white.svg'),
+    light: dt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-black.svg'),
+    dark: dt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-white.svg'),
   };
   const entry = {
     ready: false,
@@ -89,7 +89,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   provider.registerOnDidDisposeForWebviewPanel(panel, threadId);
 
   const updateTitle = ({ threadId: id, title }) => {
-    if (entry.codexUiThreadId === id && provider.isPanelAlive(panel)) panel.title = Sct(title);
+    if (entry.codexUiThreadId === id && provider.isPanelAlive(panel)) panel.title = L3e(title);
   };
   process.on(titleKey, updateTitle);
   panel.onDidDispose(() => process.off(titleKey, updateTitle));
@@ -99,7 +99,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   provider.codexMcpConnection.getConversationSummary(threadId).then(({ summary }) => {
     if (token.isCancellationRequested || !provider.isPanelAlive(panel)) return;
     const title = getTitle(threadId) ?? summary.preview;
-    panel.title = Sct(title);
+    panel.title = L3e(title);
     provider.chatSessionItemProvider?.registerPendingConversation({
       conversationId: threadId,
       resource: document.uri,
@@ -108,7 +108,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
     }, { markInProgress: false, onlyIfMissing: true });
     if (!title) return provider.previewLoader.fetchConversationPreviews().then((previews) => {
       if (!token.isCancellationRequested && provider.isPanelAlive(panel)) {
-        panel.title = Sct(getTitle(threadId) ?? previews.get(threadId));
+        panel.title = L3e(getTitle(threadId) ?? previews.get(threadId));
       }
     });
   }).catch(() => provider.logger.warning('Codex History UI could not load the conversation title', {
@@ -124,7 +124,7 @@ function bindCodexUiThread(provider, webview, threadId) {
   entry.codexUiThreadId = threadId;
   entry.initialRoute = `/local/${threadId}`;
   const title = process[Symbol.for('slava.codex.threadTitle.v1')]?.get(threadId);
-  if (title) panel.title = Sct(title);
+  if (title) panel.title = L3e(title);
   process.emit('slava.codex.tabThreads.v1', { uri: entry.codexUiUri, threadId });
 }
 
@@ -146,7 +146,7 @@ function warnOnSlowRenderer(webview, monitor, role, version, details) {
     // VS Code ignores assignments of identical HTML.
     webview.html += '<!-- codex_ui_retry -->';
   };
-  yt.window.showWarningMessage('Codex загружается дольше 30 секунд.', 'Повторить загрузку')
+  dt.window.showWarningMessage('Codex загружается дольше 30 секунд.', 'Повторить загрузку')
     .then((choice) => { if (choice === 'Повторить загрузку') retry(); });
   timer = setTimeout(retry, 30000);
   return cancel;
@@ -156,18 +156,18 @@ function transformExtension(source) {
   const helpers = [
     codexUiEnabled, isCodexUiThreadId, publishNativeActivity, resolveCodexUiEditor, bindCodexUiThread, warnOnSlowRenderer,
   ].map((helper) => helper.toString()).join('\n');
-  let patched = replaceOnce(source, 'function Sct(e){', `/* ${PATCH_MARKER} */\n${helpers}\nfunction Sct(e){`, 'вспомогательные функции редактора');
-  patched = replaceOnce(patched, 'async resolveCustomEditor(t,r,n){let o=xq(t.uri);',
-    'async resolveCustomEditor(t,r,n){if(codexUiEnabled())return resolveCodexUiEditor(this,t,r,n);let o=xq(t.uri);',
+  let patched = replaceOnce(source, 'function L3e(e){', `/* ${PATCH_MARKER} */\n${helpers}\nfunction L3e(e){`, 'вспомогательные функции редактора');
+  patched = replaceOnce(patched, 'async resolveCustomEditor(t,r,n){let o=dL(t.uri);',
+    'async resolveCustomEditor(t,r,n){if(codexUiEnabled())return resolveCodexUiEditor(this,t,r,n);let o=dL(t.uri);',
     'открытие редактора и восстановление вкладки');
   patched = replaceOnce(patched, 'async ensureRestoredConversationTabsResolved(){for(',
     'async ensureRestoredConversationTabsResolved(){if(codexUiEnabled())return;for(',
     'порядок восстановления вкладок');
-  patched = replaceOnce(patched, 'async createNewPanel(){let t=Rq("/extension/panel/new")',
-    'async createNewPanel(){if(codexUiEnabled())return yt.commands.executeCommand("codexHistory.newChat");let t=Rq("/extension/panel/new")',
+  patched = replaceOnce(patched, 'async createNewPanel(){let t=pL("/extension/panel/new")',
+    'async createNewPanel(){if(codexUiEnabled())return dt.commands.executeCommand("codexHistory.newChat");let t=pL("/extension/panel/new")',
     'штатная команда New Codex Agent');
-  patched = replaceOnce(patched, 'registerCommand(LAr,async()=>{await ra(),H.triggerNewChatViaWebview()})',
-    'registerCommand(LAr,async()=>{if(codexUiEnabled())return Ir.commands.executeCommand("codexHistory.newChat");await ra(),H.triggerNewChatViaWebview()})',
+  patched = replaceOnce(patched, 'registerCommand(Ger,async()=>{await Is(),j.triggerNewChatViaWebview()})',
+    'registerCommand(Ger,async()=>{if(codexUiEnabled())return pr.commands.executeCommand("codexHistory.newChat");await Is(),j.triggerNewChatViaWebview()})',
     'штатная команда New Chat');
   patched = replaceOnce(patched, 'async handleMessage(t,r){switch(r.type){case"ready":',
     'async handleMessage(t,r){switch(r.type){case"codex-history-local-thread":bindCodexUiThread(this,t,r.threadId);break;case"ready":',
@@ -175,8 +175,8 @@ function transformExtension(source) {
   patched = replaceOnce(patched, 'if(this.isMcpNotificationMessage(t)){let{method:n,params:o}=t;this.requestUserInputAutoResolutionCoordinator',
     'if(this.isMcpNotificationMessage(t)){try{publishNativeActivity(t)}catch{}let{method:n,params:o}=t;this.requestUserInputAutoResolutionCoordinator',
     'события состояния и названия из основного процесса');
-  patched = replaceOnce(patched, 'let s=new H$(l=>{this.logger.error("Webview renderer did not become ready"',
-    'let cancelCodexUiRetry=null,s=new H$(l=>{if(r==="panel"&&codexUiEnabled()){cancelCodexUiRetry=warnOnSlowRenderer.call(this,t,s,r,this.extensionVersion,l);return}this.logger.error("Webview renderer did not become ready"',
+  patched = replaceOnce(patched, 'let s=new _q(l=>{this.logger.error("Webview renderer did not become ready"',
+    'let cancelCodexUiRetry=null,s=new _q(l=>{if(r==="panel"&&codexUiEnabled()){cancelCodexUiRetry=warnOnSlowRenderer.call(this,t,s,r,this.extensionVersion,l);return}this.logger.error("Webview renderer did not become ready"',
     'ограниченный повтор медленной загрузки редактора');
   patched = replaceOnce(patched, 'let a=t.onDidReceiveMessage(l=>{if(s.markMessageReceived(),l.type===',
     'let a=t.onDidReceiveMessage(l=>{if(s.markMessageReceived(),cancelCodexUiRetry?.(),l.type===',
@@ -194,9 +194,9 @@ function addPlanShortcutMeta(source) {
 }
 
 function transformWebview(source) {
-  // o is the resolved conversation ID, including after durable thread creation.
-  const fragment = 'let T=w,E=i.value.routeKind===`local-thread`||i.value.routeKind===`client-local-thread`;if(l!=null&&o==null&&u==null)';
-  const effect = `\n/* ${PATCH_MARKER} */ (0,Q.useEffect)(()=>{if(E&&o!=null&&document.querySelector('meta[name="initial-route"]')?.content.startsWith('/extension/panel/new?codexUiTab='))Jt.dispatchMessage('codex-history-local-thread',{threadId:o})},[E,o]);\n`;
+  // a is the resolved conversation ID, including after durable thread creation.
+  const fragment = 'let y=v,b=r.value.routeKind===`local-thread`||r.value.routeKind===`client-local-thread`;if(s!=null&&a==null&&c==null)';
+  const effect = `\n/* ${PATCH_MARKER} */ (0,Q.useEffect)(()=>{if(b&&a!=null&&document.querySelector('meta[name="initial-route"]')?.content.startsWith('/extension/panel/new?codexUiTab='))oe.dispatchMessage('codex-history-local-thread',{threadId:a})},[b,a]);\n`;
   return replaceOnce(source, fragment, fragment.replace(';if(', `;${effect}if(`), 'фактический идентификатор разговора в веб-представлении');
 }
 
@@ -212,14 +212,14 @@ function handlePlanShortcut(event, enabled, togglePlanMode) {
 }
 
 function transformComposer(source) {
-  const fragment = 'let Yi;return t[261]!==Ut.kind||t[262]!==ci||t[263]!==di||t[264]!==hi||t[265]!==gi||t[266]!==Ji?(Yi=(0,Q.jsxs)(`div`,{className:ci,ref:di,"data-codex-composer-root":``,"data-composer-placement":fi,children:[hi,gi,Ji]}),t[261]=Ut.kind,t[262]=ci,t[263]=di,t[264]=hi,t[265]=gi,t[266]=Ji,t[267]=Yi):Yi=t[267],Yi}';
-  // Cr and X are the enabled flag and callback registered for composer.togglePlanMode.
+  const fragment = 'let $i;return t[263]!==nn.kind||t[264]!==fi||t[265]!==hi||t[266]!==yi||t[267]!==bi||t[268]!==Qi?($i=(0,Q.jsxs)(`div`,{className:fi,ref:hi,"data-codex-composer-root":``,"data-composer-placement":gi,children:[yi,bi,Qi]}),t[263]=nn.kind,t[264]=fi,t[265]=hi,t[266]=yi,t[267]=bi,t[268]=Qi,t[269]=$i):$i=t[269],$i}';
+  // Or and Er are the enabled flag and callback registered for composer.togglePlanMode.
   const replacement = fragment
-    .replace('t[266]!==Ji?', 't[266]!==Ji||t[268]!==Cr||t[269]!==X?')
-    .replace('ref:di,', `ref:di,onKeyDown:document.querySelector('meta[name="${PLAN_SHORTCUT_META}"]')?event=>handlePlanShortcut(event,Cr,X):undefined,`)
-    .replace('t[267]=Yi)', 't[267]=Yi,t[268]=Cr,t[269]=X)');
-  const patched = replaceOnce(source, 'function Er(e){let t=(0,kr.c)(268),',
-    `${handlePlanShortcut.toString()}\nfunction Er(e){let t=(0,kr.c)(270),`, 'кэш редактора ввода');
+    .replace('t[268]!==Qi?', 't[268]!==Qi||t[270]!==Or||t[271]!==Er?')
+    .replace('ref:hi,', `ref:hi,onKeyDown:document.querySelector('meta[name="${PLAN_SHORTCUT_META}"]')?event=>handlePlanShortcut(event,Or,Er):undefined,`)
+    .replace('t[269]=$i)', 't[269]=$i,t[270]=Or,t[271]=Er)');
+  const patched = replaceOnce(source, 'function Z(e){let t=(0,Mr.c)(270),',
+    `${handlePlanShortcut.toString()}\nfunction Z(e){let t=(0,Mr.c)(272),`, 'кэш редактора ввода');
   return replaceOnce(patched, fragment, replacement, 'Shift+Tab в редакторе ввода');
 }
 
@@ -249,19 +249,17 @@ function readNativeFiles(extensionDir) {
     const original = fs.readFileSync(file);
     const checksum = sha256(original);
     const accepted = compatibility.files[relative];
-    const previouslyPatched = relative === EDITOR && checksum === accepted.previousPatched;
-    if (checksum !== accepted.original && checksum !== accepted.patched && !previouslyPatched) {
+    if (checksum !== accepted.original && checksum !== accepted.patched) {
       throw new Error(`Контрольная сумма ${relative} не совпала с поддерживаемой сборкой Codex. Файлы не изменены.`);
     }
-    return { relative, file, original, alreadyPatched: checksum === accepted.patched, previouslyPatched };
+    return { relative, file, original, alreadyPatched: checksum === accepted.patched };
   });
 }
 
 function preparePatch(extensionDir) {
   const transforms = { [EDITOR]: transformExtension, [WEBVIEW]: transformWebview, [COMPOSER]: transformComposer, [MANIFEST]: transformManifest };
   const files = readNativeFiles(extensionDir).map((entry) => {
-    const transform = entry.previouslyPatched ? addPlanShortcutMeta : transforms[entry.relative];
-    const next = entry.alreadyPatched ? entry.original : Buffer.from(transform(entry.original.toString('utf8')));
+    const next = entry.alreadyPatched ? entry.original : Buffer.from(transforms[entry.relative](entry.original.toString('utf8')));
     if (sha256(next) !== compatibility.files[entry.relative].patched) {
       throw new Error(`Результат патча ${entry.relative} отличается от проверенной сборки. Файлы не изменены.`);
     }
