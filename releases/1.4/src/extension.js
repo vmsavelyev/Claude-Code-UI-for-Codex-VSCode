@@ -213,8 +213,9 @@ class CodexRpcClient extends EventEmitter {
     });
   }
 
-  async request(method, params = {}, timeoutMs = 15000) {
+  async request(method, params = {}, timeoutMs = 15000, shouldSend) {
     await this.start();
+    if (shouldSend && !shouldSend()) return;
     return this.rawRequest(method, params, timeoutMs);
   }
 
@@ -688,7 +689,7 @@ class HistoryProvider {
 }
 
 class AccountProvider {
-  constructor(client) {
+  constructor(client, autoRefresh) {
     this.client = client;
     this.emitter = new vscode.EventEmitter();
     this.onDidChange = this.emitter.event;
@@ -698,36 +699,54 @@ class AccountProvider {
     this.error = null;
     this.stale = false;
     this.updatedAt = null;
-    this.epoch = 0;
+    this.activeRefresh = null;
+    this.autoRefresh = autoRefresh;
     this.visible = false;
     this.timer = null;
   }
 
   setVisible(visible) {
     this.visible = visible;
+    this.restartRefreshTimer();
+  }
+
+  setAutoRefresh(enabled) {
+    if (this.autoRefresh === enabled) return;
+    this.autoRefresh = enabled;
+    if (!enabled && this.activeRefresh?.quiet) {
+      this.activeRefresh = null;
+      this.loading = false;
+    }
+    this.restartRefreshTimer();
+    this.emitter.fire();
+  }
+
+  restartRefreshTimer() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    if (visible) {
+    if (this.visible && this.autoRefresh) {
       this.refresh(true);
       this.timer = setInterval(() => this.refresh(true), 60000);
     }
   }
 
   async refresh(quiet = false) {
-    const epoch = ++this.epoch;
+    if (quiet && (!this.autoRefresh || this.activeRefresh)) return;
+    const refresh = { quiet };
+    this.activeRefresh = refresh;
+    const isCurrent = () => this.activeRefresh === refresh;
     if (!quiet || (!this.account && !this.limits)) {
       this.loading = true;
       this.emitter.fire();
     }
     try {
-      const account = await this.client.request('account/read', { refreshToken: false });
+      const account = await this.client.request('account/read', { refreshToken: false }, undefined, isCurrent);
+      if (!isCurrent()) return;
       let limits = null;
-      if (account.account?.type === 'chatgpt') limits = await this.client.request('account/rateLimits/read', {});
-      if (epoch !== this.epoch) return;
-      const previousType = this.account?.account?.type;
-      const previousIdentity = this.account?.account?.email || null;
-      const nextIdentity = account.account?.email || null;
-      if (previousType && (previousType !== account.account?.type || previousIdentity !== nextIdentity)) this.limits = null;
+      if (account.account?.type === 'chatgpt') {
+        limits = await this.client.request('account/rateLimits/read', {}, undefined, isCurrent);
+        if (!isCurrent()) return;
+      }
       this.account = account;
       this.limits = limits;
       this.loading = false;
@@ -736,16 +755,19 @@ class AccountProvider {
       this.updatedAt = Date.now();
       this.emitter.fire();
     } catch (error) {
-      if (epoch !== this.epoch) return;
+      if (!isCurrent()) return;
       this.loading = false;
       this.error = error;
       this.stale = Boolean(this.account || this.limits);
       this.emitter.fire();
       if (!quiet) vscode.window.showErrorMessage(`Не удалось обновить аккаунт Codex: ${error.message}`);
+    } finally {
+      if (isCurrent()) this.activeRefresh = null;
     }
   }
 
   dispose() {
+    this.activeRefresh = null;
     if (this.timer) clearInterval(this.timer);
     this.emitter.dispose();
   }
@@ -845,8 +867,15 @@ async function activate(context) {
     publishedArchivedThreads = history.archivedThreads;
     for (const thread of [...publishedActiveThreads, ...publishedArchivedThreads]) titles.publish(thread, true);
   }));
-  const account = new AccountProvider(client);
-  const accountViewProvider = new AccountViewProvider(account);
+  const accountConfig = () => vscode.workspace.getConfiguration('codexHistory');
+  const account = new AccountProvider(client, accountConfig().get('accountAutoRefresh', true));
+  const accountViewProvider = new AccountViewProvider(account, async (enabled) => {
+    try {
+      await accountConfig().update('accountAutoRefresh', enabled, vscode.ConfigurationTarget.Global);
+    } catch {
+      vscode.window.showErrorMessage('Не удалось сохранить настройку автообновления аккаунта.');
+    }
+  });
   const historyViews = [];
   const resolvedRestoredTabs = new Set();
   const resolvingRestoredTabs = new Map();
@@ -1124,6 +1153,7 @@ async function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => {
     if (event.affectsConfiguration('codexHistory.scope') || event.affectsConfiguration('codexHistory.enabled')) history.refresh({ quiet: true });
     if (event.affectsConfiguration('codexHistory.activityRefreshIntervalSeconds')) history.restartRefreshTimer();
+    if (event.affectsConfiguration('codexHistory.accountAutoRefresh')) account.setAutoRefresh(accountConfig().get('accountAutoRefresh', true));
   }));
   context.subscriptions.push({ dispose: () => {
     if (refreshDebounce) clearTimeout(refreshDebounce);

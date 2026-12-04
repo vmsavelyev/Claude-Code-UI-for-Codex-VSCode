@@ -2,7 +2,7 @@
   "name": "codex-history-ui",
   "displayName": "Codex History UI",
   "description": "История, группы, архив, аккаунт и диагностика Codex для VS Code.",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "publisher": "slava-local",
   "private": true,
   "engines": {
@@ -139,6 +139,12 @@
           "default": 5,
           "scope": "window",
           "description": "Интервал сверки активности чатов без вызова модели."
+        },
+        "codexHistory.accountAutoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Автоматически обновлять аккаунт и лимиты в надстройке. Кнопка ручного обновления доступна всегда."
         }
       }
     },

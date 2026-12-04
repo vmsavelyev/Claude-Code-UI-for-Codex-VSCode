@@ -124,6 +124,13 @@ const styles = `
   .danger .remaining { color: var(--danger); }
   .status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; margin: 11px 2px 0; }
   .status-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: .7; flex-shrink: 0; }
+  .auto-refresh { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; max-width: 100%; margin: 8px 0 0; padding: 3px 2px; border: 0; border-radius: 4px; background: transparent; color: var(--text); font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
+  .auto-refresh:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+  .auto-refresh[aria-disabled="true"] { cursor: progress; }
+  .switch-track { display: flex; align-items: center; width: 26px; height: 14px; padding: 2px; flex-shrink: 0; border: 1px solid var(--muted); border-radius: 999px; color: var(--muted); }
+  .switch-track::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .auto-refresh[aria-checked="true"] .switch-track { justify-content: flex-end; color: var(--accent); border-color: var(--accent); }
+  .switch-state { color: var(--muted); }
   .notice { padding: 13px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .notice strong { display: block; color: var(--text); font-size: 13px; font-weight: 550; margin-bottom: 4px; }
   .notice + .usage-section, .notice + .identity { margin-top: 12px; }
@@ -141,15 +148,43 @@ const styles = `
   body.vscode-high-contrast, body.vscode-high-contrast-light { --border: var(--vscode-contrastBorder, var(--text)); --accent: var(--vscode-textLink-foreground, var(--text)); --surface: var(--background); }
 `;
 
+const autoRefreshScript = `
+  const vscode = acquireVsCodeApi();
+  const toggle = document.getElementById('account-auto-refresh');
+  if (vscode.getState()?.focusToggle) {
+    toggle.focus({ preventScroll: true });
+    vscode.setState({ focusToggle: false });
+  }
+  toggle.addEventListener('click', () => {
+    if (toggle.getAttribute('aria-disabled') === 'true') return;
+    toggle.setAttribute('aria-disabled', 'true');
+    vscode.setState({ focusToggle: document.activeElement === toggle });
+    vscode.postMessage({ type: 'setAccountAutoRefresh', enabled: toggle.getAttribute('aria-checked') === 'false' });
+  });
+  window.addEventListener('message', ({ data }) => {
+    if (data?.type !== 'accountAutoRefreshRequestFinished') return;
+    toggle.removeAttribute('aria-disabled');
+    vscode.setState({ focusToggle: false });
+  });
+`;
+
 function renderAccountHtml(state, nonce, now = new Date()) {
   const account = state.account?.account;
+  const manualMode = state.autoRefresh === false;
   let content;
   if (!account && state.loading) {
     content = '<div class="loading" role="status" aria-label="Загрузка аккаунта"><span class="skeleton identity-line"></span><div class="usage-window"><span class="skeleton short"></span><span class="skeleton"></span><span class="skeleton track"></span></div><div class="usage-window"><span class="skeleton short"></span><span class="skeleton"></span><span class="skeleton track"></span></div></div>';
   } else if (!account) {
-    content = state.error
-      ? '<div class="notice" role="status"><strong>Не удалось загрузить аккаунт</strong>Попробуйте обновить данные кнопкой в заголовке панели.</div>'
-      : '<div class="notice" role="status"><strong>Войдите в Codex</strong>После входа здесь появятся аккаунт и лимиты подписки.</div>';
+    if (state.error) {
+      content = '<div class="notice" role="status"><strong>Не удалось загрузить аккаунт</strong>Попробуйте обновить данные кнопкой в заголовке панели.</div>';
+    } else if (manualMode && !state.account) {
+      content = '<p class="notice">Чтобы загрузить аккаунт и лимиты, нажмите кнопку обновления в заголовке панели.</p>';
+    } else {
+      const hint = manualMode
+        ? 'После входа обновите данные кнопкой в заголовке панели.'
+        : 'После входа здесь появятся аккаунт и лимиты подписки.';
+      content = `<div class="notice" role="status"><strong>Войдите в Codex</strong>${hint}</div>`;
+    }
   } else {
     const identity = account.email || account.workspaceName || (account.type === 'apiKey' ? 'API key' : 'Аккаунт Codex');
     const plan = account.planType || (account.type === 'apiKey' ? 'API' : null);
@@ -157,18 +192,22 @@ function renderAccountHtml(state, nonce, now = new Date()) {
     content = `${state.stale ? '<div class="notice stale" role="status">Не удалось обновить данные. Показаны последние полученные значения.</div>' : ''}
       <header class="identity"><div class="avatar">${userIcon}</div><div class="identity-copy"><p class="eyebrow">Текущий аккаунт</p><span class="email" title="${escapeHtml(identity)}">${escapeHtml(identity)}</span>${workspace}</div>${plan ? `<span class="plan">${escapeHtml(plan)}</span>` : ''}</header>
       ${account.type !== 'chatgpt' ? '<p class="notice">Для этого способа входа лимиты подписки недоступны.</p>' : renderUsage(state.limits, now)}`;
-    if (state.updatedAt || state.loading) {
-      const updated = state.updatedAt ? new Date(state.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : null;
-      const status = state.loading ? 'Обновление…' : state.stale ? `Последнее обновление в ${updated}` : `Обновлено в ${updated}`;
-      content += `<footer class="status" role="status"><span class="status-dot" aria-hidden="true"></span>${escapeHtml(status)}</footer>`;
-    }
   }
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'"><title>Аккаунт и лимиты Codex</title><style nonce="${nonce}">${styles}</style></head><body><main class="account-panel">${content}</main></body></html>`;
+  if (state.updatedAt || (account && state.loading)) {
+    const updated = state.updatedAt ? new Date(state.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : null;
+    const status = state.loading ? 'Обновление…' : state.stale ? `Последнее обновление в ${updated}` : `Обновлено в ${updated}`;
+    content += `<footer class="status" role="status"><span class="status-dot" aria-hidden="true"></span>${escapeHtml(status)}</footer>`;
+  }
+  content += `<button id="account-auto-refresh" class="auto-refresh" type="button" role="switch" aria-checked="${!manualMode}">
+    Автообновление <span class="switch-track" aria-hidden="true"></span><span class="switch-state" aria-hidden="true">${manualMode ? 'Выключено' : 'Включено'}</span>
+  </button>`;
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'"><title>Аккаунт и лимиты Codex</title><style nonce="${nonce}">${styles}</style></head><body><main class="account-panel">${content}</main><script nonce="${nonce}">${autoRefreshScript}</script></body></html>`;
 }
 
 class AccountViewProvider {
-  constructor(account) {
+  constructor(account, setAutoRefresh) {
     this.account = account;
+    this.setAutoRefresh = setAutoRefresh;
     this.views = new Set();
     this.changeSubscription = account.onDidChange(() => {
       for (const entry of this.views) if (entry.view.visible) this.render(entry);
@@ -176,15 +215,21 @@ class AccountViewProvider {
   }
 
   resolveWebviewView(view) {
-    view.webview.options = { enableScripts: false, localResourceRoots: [] };
+    view.webview.options = { enableScripts: true, localResourceRoots: [] };
     const entry = { view, nonce: randomBytes(18).toString('hex') };
     this.views.add(entry);
     entry.visibility = view.onDidChangeVisibility(() => {
       if (view.visible) this.render(entry);
       this.syncVisibility();
     });
+    entry.messages = view.webview.onDidReceiveMessage(async (message) => {
+      if (message?.type !== 'setAccountAutoRefresh' || typeof message.enabled !== 'boolean') return;
+      await this.setAutoRefresh(message.enabled);
+      if (this.views.has(entry)) view.webview.postMessage({ type: 'accountAutoRefreshRequestFinished' });
+    });
     entry.disposal = view.onDidDispose(() => {
       entry.visibility.dispose();
+      entry.messages.dispose();
       this.views.delete(entry);
       this.syncVisibility();
     });
@@ -205,6 +250,7 @@ class AccountViewProvider {
     this.changeSubscription.dispose();
     for (const entry of this.views) {
       entry.visibility.dispose();
+      entry.messages.dispose();
       entry.disposal.dispose();
     }
     this.views.clear();
