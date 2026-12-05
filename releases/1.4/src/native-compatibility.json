@@ -1,27 +1,25 @@
 {
-  "version": "26.1123.101703",
+  "version": "26.1201.41126",
   "files": {
     "out/extension.js": {
-      "original": "c679ff4004db7b7f6c0bfc6a8323d73e6367255855d68b50219b27e0d0489d1c",
-      "patched": "36bde5a47612486f123004a329cceb4393636e9b06f9209a16b1d1b0758dcd7e",
-      "previousPatched": "107d5885cf5939122db4784b2be26c322d12c979f98d4d0bca13c48234a79bed",
-      "beforeVpn": "dc0583ffa5296b6981056226e85ebb50141342bf9008a0e5f5b97fc37fa0692e"
-    },
-    "webview/assets/local-conversation-page-8246d41a3f39.js": {
-      "original": "93739e16071f0480edc06c2716756e841f6653ba2e02238cf4f0b4345b362018",
-      "patched": "5e8f8c3ef45af4718bcbf809448e46137f34cd18fa1d13460cc9076c5f0f07fa"
-    },
-    "webview/assets/codex-composer-adapter-f59322b8bafe.js": {
-      "original": "cfd9dc666af7bae4d3494a9f1d22eb63aec0721b87ab16388ec9d20d1e36a805",
-      "patched": "b8b6b518970d3edc7b29a80ad222bfe780833e101a6699c0fb38ad8f95722f9b"
+      "original": "82db78badbfdb3d977cbb2f0e7e3e3f6d754e67685498f4044a59cf35b0b038a",
+      "patched": "cb54b76d4e178344377c96bf8f00afdc54a69fc4a6839fbeb8affac603043a9a"
     },
     "package.json": {
-      "original": "98da92a3deaf07ebea84e27f496fa1e907cf126f619531de7483463f4ef45d14",
-      "patched": "d186f49fe11bbc652f4e19743ff8c5bb3f054c53807dbbdfbe8fdfbe153827d2"
+      "original": "30b680f50ba36d2e97cfcc5fd33659200b1e2ea18ef8c56ab1db8fb501cc7fa6",
+      "patched": "5756086b07617025ddb5ca29db07ca182cfe06e1613575e10a80b8baa2000226"
     },
-    "webview/assets/composer-content-2f5df537fc20.js": {
-      "original": "e3d355cf219e798ad5814a6f6c54740ae42d32bf756790a92fce550dc1565837",
-      "patched": "8a6b9f8b9e8b5ba6177acded9c8970a50acaf225a7d7bd48f776b9cbb1e8d4db"
+    "webview/assets/async/830151.ca82efd89e.js": {
+      "original": "6d554b13f867124510f173db1f852445f8865a8d8815e5300afc35fbbe3a7fbb",
+      "patched": "0bb0ad3cc18446b816e5e97831ad1348c569a76ea389736c73404b4cd74c025c"
+    },
+    "webview/assets/async/456884.b6e30195c8.js": {
+      "original": "9b10992ff4ad0a6a242a90beb8b756860ed37188092e4692aca01bc079f0b81f",
+      "patched": "402b63e8011da0bb9e52b6ec42e42810f6754927a2426576ec76440c12a344d9"
+    },
+    "webview/assets/async/37269.f392659479.js": {
+      "original": "ce6605411841b26b68be9cac488beda176e008be914d59c3f3c6413574004aec",
+      "patched": "d7b7ef7a1e1c9b14bf2f2ea741e8fc2a06af981098b8025ea7496ce5d0a8bc07"
     }
   }
 }

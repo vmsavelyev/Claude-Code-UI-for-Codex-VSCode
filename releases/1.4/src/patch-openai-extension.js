@@ -7,12 +7,13 @@ const crypto = require('crypto');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
 const compatibility = require('./native-compatibility.json');
+const webPatches = require('./native-web-patches.json');
 
 const SUPPORTED_VERSION = compatibility.version;
 const EDITOR = 'out/extension.js';
-const WEBVIEW = 'webview/assets/local-conversation-page-8246d41a3f39.js';
-const COMPOSER = 'webview/assets/codex-composer-adapter-f59322b8bafe.js';
-const COMPOSER_CONTENT = 'webview/assets/composer-content-2f5df537fc20.js';
+const WEBVIEW = 'webview/assets/async/830151.ca82efd89e.js';
+const COMPOSER = 'webview/assets/async/456884.b6e30195c8.js';
+const COMPOSER_CONTENT = 'webview/assets/async/37269.f392659479.js';
 const MANIFEST = 'package.json';
 const PATCH_MARKER = 'codex_ui_patch_v2';
 const PLAN_SHORTCUT_META = 'codex-history-plan-shortcut';
@@ -34,8 +35,8 @@ function replaceOnce(source, fragment, replacement, label) {
 }
 
 function codexUiEnabled() {
-  return dt.workspace.getConfiguration('codexHistory').get('enabled', true)
-    && dt.extensions.getExtension('slava-local.codex-history-ui') != null;
+  return ct.workspace.getConfiguration('codexHistory').get('enabled', true)
+    && ct.extensions.getExtension('slava-local.codex-history-ui') != null;
 }
 
 function isCodexUiThreadId(threadId) {
@@ -69,9 +70,9 @@ function publishNativeActivity(message) {
 }
 
 async function resolveCodexUiEditor(provider, document, panel, token) {
-  const route = dL(document.uri);
+  const route = IF(document.uri);
   if (route == null) throw new Error('Invalid Codex conversation URI.');
-  const companion = dt.extensions.getExtension('slava-local.codex-history-ui');
+  const companion = ct.extensions.getExtension('slava-local.codex-history-ui');
   const companionApi = await companion?.activate();
   if (token.isCancellationRequested) return;
 
@@ -84,12 +85,13 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   const restoredId = isCodexUiThreadId(savedId) ? savedId : null;
   const threadId = route.conversationId ?? restoredId;
 
-  panel.title = L3e();
+  panel.title = p7e();
   panel.iconPath = {
-    light: dt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-black.svg'),
-    dark: dt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-white.svg'),
+    light: ct.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-black.svg'),
+    dark: ct.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-white.svg'),
   };
   const entry = {
+    isChat: true,
     ready: false,
     pendingMessages: [],
     initialRoute: restoredId ? `/local/${restoredId}` : route.path,
@@ -101,7 +103,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   provider.registerOnDidDisposeForWebviewPanel(panel, threadId);
 
   const updateTitle = ({ threadId: id, title }) => {
-    if (entry.codexUiThreadId === id && provider.isPanelAlive(panel)) panel.title = L3e(title);
+    if (entry.codexUiThreadId === id && provider.isPanelAlive(panel)) panel.title = p7e(title);
   };
   process.on(titleKey, updateTitle);
   panel.onDidDispose(() => process.off(titleKey, updateTitle));
@@ -113,7 +115,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
     if (token.isCancellationRequested || !provider.isPanelAlive(panel)) return;
     const savedTitle = entry.titleProvider?.get(threadId);
     const title = savedTitle ?? summary.preview;
-    if (!savedTitle && title) panel.title = L3e(title);
+    if (!savedTitle && title) panel.title = p7e(title);
     provider.chatSessionItemProvider?.registerPendingConversation({
       conversationId: threadId,
       resource: document.uri,
@@ -129,7 +131,7 @@ function loadCodexUiTitle(panel, entry) {
   const { codexUiThreadId, titleProvider } = entry;
   if (codexUiThreadId == null || !titleProvider) return;
   const cachedTitle = titleProvider.get(codexUiThreadId);
-  if (cachedTitle) panel.title = L3e(cachedTitle);
+  if (cachedTitle) panel.title = p7e(cachedTitle);
   void titleProvider.load(codexUiThreadId);
 }
 
@@ -162,7 +164,7 @@ function warnOnSlowRenderer(webview, monitor, role, version, details) {
     // VS Code ignores assignments of identical HTML.
     webview.html += '<!-- codex_ui_retry -->';
   };
-  dt.window.showWarningMessage('Codex загружается дольше 30 секунд.', 'Повторить загрузку')
+  ct.window.showWarningMessage('Codex загружается дольше 30 секунд.', 'Повторить загрузку')
     .then((choice) => { if (choice === 'Повторить загрузку') retry(); });
   timer = setTimeout(retry, 30000);
   return cancel;
@@ -173,18 +175,18 @@ const editorTitleHelpers = [publishNativeActivity, resolveCodexUiEditor, loadCod
 
 function transformExtension(source) {
   const helpers = [codexUiEnabled, isCodexUiThreadId, editorTitleHelpers, warnOnSlowRenderer].join('\n');
-  let patched = replaceOnce(source, 'function L3e(e){', `/* ${PATCH_MARKER} */\n${helpers}\nfunction L3e(e){`, 'вспомогательные функции редактора');
-  patched = replaceOnce(patched, 'async resolveCustomEditor(t,r,n){let o=dL(t.uri);',
-    'async resolveCustomEditor(t,r,n){if(codexUiEnabled())return resolveCodexUiEditor(this,t,r,n);let o=dL(t.uri);',
+  let patched = replaceOnce(source, 'function p7e(e){', `/* ${PATCH_MARKER} */\n${helpers}\nfunction p7e(e){`, 'вспомогательные функции редактора');
+  patched = replaceOnce(patched, 'async resolveCustomEditor(t,r,n){let o=IF(t.uri);',
+    'async resolveCustomEditor(t,r,n){if(codexUiEnabled())return resolveCodexUiEditor(this,t,r,n);let o=IF(t.uri);',
     'открытие редактора и восстановление вкладки');
   patched = replaceOnce(patched, 'async ensureRestoredConversationTabsResolved(){for(',
     'async ensureRestoredConversationTabsResolved(){if(codexUiEnabled())return;for(',
     'порядок восстановления вкладок');
-  patched = replaceOnce(patched, 'async createNewPanel(){let t=pL("/extension/panel/new")',
-    'async createNewPanel(){if(codexUiEnabled())return dt.commands.executeCommand("codexHistory.newChat");let t=pL("/extension/panel/new")',
+  patched = replaceOnce(patched, 'async createNewPanel(){let t=EF("/extension/panel/new")',
+    'async createNewPanel(){if(codexUiEnabled())return ct.commands.executeCommand("codexHistory.newChat");let t=EF("/extension/panel/new")',
     'штатная команда New Codex Agent');
-  patched = replaceOnce(patched, 'registerCommand(Ger,async()=>{await Is(),j.triggerNewChatViaWebview()})',
-    'registerCommand(Ger,async()=>{if(codexUiEnabled())return pr.commands.executeCommand("codexHistory.newChat");await Is(),j.triggerNewChatViaWebview()})',
+  patched = replaceOnce(patched, 'registerCommand(Zfr,async()=>{await Ps(),j.triggerNewChatViaWebview()})',
+    'registerCommand(Zfr,async()=>{if(codexUiEnabled())return fr.commands.executeCommand("codexHistory.newChat");await Ps(),j.triggerNewChatViaWebview()})',
     'штатная команда New Chat');
   patched = replaceOnce(patched, 'async handleMessage(t,r){switch(r.type){case"ready":',
     'async handleMessage(t,r){switch(r.type){case"codex-history-local-thread":bindCodexUiThread(this,t,r.threadId);break;case"ready":',
@@ -192,8 +194,8 @@ function transformExtension(source) {
   patched = replaceOnce(patched, 'if(this.isMcpNotificationMessage(t)){let{method:n,params:o}=t;this.requestUserInputAutoResolutionCoordinator',
     'if(this.isMcpNotificationMessage(t)){try{publishNativeActivity(t)}catch{}let{method:n,params:o}=t;this.requestUserInputAutoResolutionCoordinator',
     'события состояния и названия из основного процесса');
-  patched = replaceOnce(patched, 'let s=new _q(l=>{this.logger.error("Webview renderer did not become ready"',
-    'let cancelCodexUiRetry=null,s=new _q(l=>{if(r==="panel"&&codexUiEnabled()){cancelCodexUiRetry=warnOnSlowRenderer.call(this,t,s,r,this.extensionVersion,l);return}this.logger.error("Webview renderer did not become ready"',
+  patched = replaceOnce(patched, 'let s=new PW(l=>{this.logger.error("Webview renderer did not become ready"',
+    'let cancelCodexUiRetry=null,s=new PW(l=>{if(r==="panel"&&codexUiEnabled()){cancelCodexUiRetry=warnOnSlowRenderer.call(this,t,s,r,this.extensionVersion,l);return}this.logger.error("Webview renderer did not become ready"',
     'ограниченный повтор медленной загрузки редактора');
   patched = replaceOnce(patched, 'let a=t.onDidReceiveMessage(l=>{if(s.markMessageReceived(),l.type===',
     'let a=t.onDidReceiveMessage(l=>{if(s.markMessageReceived(),cancelCodexUiRetry?.(),l.type===',
@@ -202,18 +204,6 @@ function transformExtension(source) {
     'this.subscriptions.push(a,n(()=>{cancelCodexUiRetry?.(),s.dispose(),this.chunkedMessageSender.dispose(t)}))',
     'отмена повтора при закрытии редактора');
   return transformVpnExtension(addPlanShortcutMeta(patched));
-}
-
-function upgradePatchedEditor(source) {
-  const firstHelper = 'function publishNativeActivity(';
-  const nextHelper = 'function warnOnSlowRenderer(';
-  const start = source.indexOf(firstHelper);
-  const end = source.indexOf(nextHelper);
-  if (start === -1 || end <= start || source.indexOf(firstHelper, start + 1) !== -1
-    || source.indexOf(nextHelper, end + 1) !== -1) {
-    throw new Error('Не найдены уникальные границы прежнего патча редактора. Файлы не изменены.');
-  }
-  return replaceOnce(source, source.slice(start, end), `${editorTitleHelpers}\n`, 'обновление заголовков вкладок');
 }
 
 function addPlanShortcutMeta(source) {
@@ -250,7 +240,7 @@ async function handleShadowrocketCheck(provider, webview, requestId) {
   if (!provider.isPanelAlive(panel)) return;
   provider.postMessageToWebview(webview, { type: SHADOWROCKET_RESULT, requestId, status });
   if (status !== 'connected') {
-    void dt.window.showWarningMessage(status === 'disconnected'
+    void ct.window.showWarningMessage(status === 'disconnected'
       ? 'VPN ShadowRocket не включен, поэтому запрос не отправлен'
       : SHADOWROCKET_STATUS_ERROR);
   }
@@ -263,7 +253,7 @@ function transformVpnExtension(source) {
     shadowrocketStatus.toString(),
     handleShadowrocketCheck.toString(),
   ].join('\n');
-  let patched = replaceOnce(source, 'function L3e(e){', `${helpers}\nfunction L3e(e){`, 'проверка состояния Shadowrocket');
+  let patched = replaceOnce(source, 'function p7e(e){', `${helpers}\nfunction p7e(e){`, 'проверка состояния Shadowrocket');
   const nativeMessage = 'async handleMessage(t,r){switch(r.type){case"codex-history-local-thread":';
   patched = replaceOnce(patched, nativeMessage, nativeMessage.replace('case"codex-history-local-thread":',
     `case"${SHADOWROCKET_CHECK}":await handleShadowrocketCheck(this,t,r.requestId);break;case"codex-history-local-thread":`),
@@ -273,107 +263,9 @@ function transformVpnExtension(source) {
     'маркер проверки Shadowrocket во вкладке адаптации');
 }
 
-function transformWebview(source) {
-  // a is the resolved conversation ID, including after durable thread creation.
-  const fragment = 'let y=v,b=r.value.routeKind===`local-thread`||r.value.routeKind===`client-local-thread`;if(s!=null&&a==null&&c==null)';
-  const effect = `\n/* ${PATCH_MARKER} */ (0,Q.useEffect)(()=>{if(b&&a!=null&&document.querySelector('meta[name="initial-route"]')?.content.startsWith('/extension/panel/new?codexUiTab='))oe.dispatchMessage('codex-history-local-thread',{threadId:a})},[b,a]);\n`;
-  return replaceOnce(source, fragment, fragment.replace(';if(', `;${effect}if(`), 'фактический идентификатор разговора в веб-представлении');
-}
-
-function handlePlanShortcut(event, enabled, togglePlanMode) {
-  if (!enabled || event.defaultPrevented || event.key !== 'Tab' || !event.shiftKey
-    || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
-  if (!(event.target instanceof Element) || !event.target.closest('[data-codex-composer]')
-    || event.target.closest('[data-codex-composer-root]') !== event.currentTarget) return;
-
-  event.preventDefault();
-  event.stopPropagation();
-  if (!event.repeat) togglePlanMode();
-}
-
-function transformComposer(source) {
-  const fragment = 'let $i;return t[263]!==nn.kind||t[264]!==fi||t[265]!==hi||t[266]!==yi||t[267]!==bi||t[268]!==Qi?($i=(0,Q.jsxs)(`div`,{className:fi,ref:hi,"data-codex-composer-root":``,"data-composer-placement":gi,children:[yi,bi,Qi]}),t[263]=nn.kind,t[264]=fi,t[265]=hi,t[266]=yi,t[267]=bi,t[268]=Qi,t[269]=$i):$i=t[269],$i}';
-  // Or and Er are the enabled flag and callback registered for composer.togglePlanMode.
-  const replacement = fragment
-    .replace('t[268]!==Qi?', 't[268]!==Qi||t[270]!==Or||t[271]!==Er?')
-    .replace('ref:hi,', `ref:hi,onKeyDown:document.querySelector('meta[name="${PLAN_SHORTCUT_META}"]')?event=>handlePlanShortcut(event,Or,Er):undefined,`)
-    .replace('t[269]=$i)', 't[269]=$i,t[270]=Or,t[271]=Er)');
-  const patched = replaceOnce(source, 'function Z(e){let t=(0,Mr.c)(270),',
-    `${handlePlanShortcut.toString()}\nfunction Z(e){let t=(0,Mr.c)(272),`, 'кэш редактора ввода');
-  return replaceOnce(patched, fragment, replacement, 'Shift+Tab в редакторе ввода');
-}
-
-function requestShadowrocketStatus(bus, requestId) {
-  return new Promise((resolve) => {
-    const finish = (status) => {
-      clearTimeout(timer);
-      unsubscribe();
-      resolve(status);
-    };
-    const unsubscribe = bus.subscribe(SHADOWROCKET_RESULT, (message) => {
-      if (message.requestId === requestId) finish(message.status);
-    });
-    const timer = setTimeout(() => finish(null), 3000);
-    try {
-      bus.dispatchMessage(SHADOWROCKET_CHECK, { requestId });
-    } catch {
-      finish(null);
-    }
-  });
-}
-
-async function submitAfterShadowrocketCheck(view, readDraft, submit, showStatusError) {
-  if (codexVpnChecks.has(view)) return;
-  codexVpnChecks.add(view);
-  try {
-    const draft = readDraft();
-    const status = await requestShadowrocketStatus(Xi, ++codexVpnRequestId);
-    if (view.isDestroyed || !view.dom.isConnected) return;
-    if (readDraft().some((value, index) => !Object.is(value, draft[index]))) return;
-    if (status === null) showStatusError(SHADOWROCKET_STATUS_ERROR);
-    if (status === 'connected') return submit();
-  } finally {
-    codexVpnChecks.delete(view);
-  }
-}
-
-function transformComposerContent(source, reverse = false) {
-  const helpers = [
-    `const SHADOWROCKET_CHECK = ${JSON.stringify(SHADOWROCKET_CHECK)};`,
-    `const SHADOWROCKET_RESULT = ${JSON.stringify(SHADOWROCKET_RESULT)};`,
-    `const SHADOWROCKET_STATUS_ERROR = ${JSON.stringify(SHADOWROCKET_STATUS_ERROR)};`,
-    'const codexVpnChecks = new WeakSet();',
-    'let codexVpnRequestId = 0;',
-    requestShadowrocketStatus.toString(),
-    submitAfterShadowrocketCheck.toString(),
-  ].join('\n');
-  // qn is the composer controller, W its scope and hd the current submit target key.
-  const guardedSubmit = `const readCodexVpnDraft=V(()=>[qn.view,qn.view.state.doc,W,hd,W.get(codexVpnDraft),W.get(ES),W.get(Wx)]);
-const guardCodexVpnSubmit=V(submit=>document.querySelector('meta[name="${SHADOWROCKET_META}"]')
-  ?submitAfterShadowrocketCheck(qn.view,readCodexVpnDraft,submit,message=>W.get(Uv).danger(message))
-  :submit());
-const submitWithShadowrocket=V((...args)=>guardCodexVpnSubmit(()=>uf(...args)));
-`;
-  const imports = 'import{$tt as nE';
-  const replacements = [
-    [imports, `import {z7 as codexVpnDraft} from './app-initial-27b45ff4c7f9.js';\n${helpers}\n${imports}`,
-      'вспомогательные функции проверки перед отправкой'],
-    ['let uf=V(lf);Hu(qn,!1);', `let uf=V(lf);\n${guardedSubmit}Hu(qn,!1);`, 'проверка Shadowrocket перед действием отправки'],
-    ['maybeSendQueuedSteerMessage:ip,submit:uf,submitButtonMode:wu',
-      'maybeSendQueuedSteerMessage:ip,submit:submitWithShadowrocket,submitButtonMode:wu', 'отправка из поля ввода'],
-    ['maybeSendQueuedSteerMessage:ip,realtimePhase:Zf,setSelectedCollaborationMode:S,stopRealtime:Qf,submit:uf',
-      'maybeSendQueuedSteerMessage:ip,realtimePhase:Zf,setSelectedCollaborationMode:S,stopRealtime:Qf,submit:submitWithShadowrocket',
-      'альтернативная отправка из поля ввода'],
-    ['onSubmit:()=>{Bx(ct,Vn),uf({focusComposerAfterSubmit:!0,navigation:`background`})}',
-      'onSubmit:()=>guardCodexVpnSubmit(()=>{Bx(ct,Vn),uf({focusComposerAfterSubmit:!0,navigation:`background`})})',
-      'отправка в фоновую вкладку с клавиатуры'],
-    ['let Fh;t[698]===uf?Fh=t[699]:(Fh=e=>uf({followUpGesture:`primary`,focusComposerAfterSubmit:!0},e),t[698]=uf,t[699]=Fh);',
-      'let Fh;t[698]===submitWithShadowrocket?Fh=t[699]:(Fh=e=>submitWithShadowrocket({followUpGesture:`primary`,focusComposerAfterSubmit:!0},e),t[698]=submitWithShadowrocket,t[699]=Fh);',
-      'кнопка отправки'],
-  ];
-  return replacements.reduce((result, [original, patched, label]) => reverse
-    ? replaceOnce(result, patched, original, label)
-    : replaceOnce(result, original, patched, label), source);
+function transformWebPatch(source, relative) {
+  return webPatches[relative].reduce((result, [original, replacement], index) =>
+    replaceOnce(result, original, replacement, `${relative}: ${index + 1}`), source);
 }
 
 function transformManifest(source) {
@@ -389,7 +281,7 @@ function transformManifest(source) {
   return patched;
 }
 
-function readNativeFiles(extensionDir, { legacyBackup = false } = {}) {
+function readNativeFiles(extensionDir) {
   const manifest = JSON.parse(fs.readFileSync(path.join(extensionDir, MANIFEST), 'utf8'));
   if (manifest.name !== 'chatgpt' || manifest.publisher !== 'openai') {
     throw new Error('Выбранный каталог не является расширением openai.chatgpt.');
@@ -397,34 +289,29 @@ function readNativeFiles(extensionDir, { legacyBackup = false } = {}) {
   if (manifest.version !== SUPPORTED_VERSION) {
     throw new Error(`Установлен Codex ${manifest.version}; комплект проверен с ${SUPPORTED_VERSION}. Нужна адаптация патча к новой версии. Файлы не изменены.`);
   }
-  const relatives = [EDITOR, WEBVIEW, COMPOSER, MANIFEST];
-  if (!legacyBackup) relatives.push(COMPOSER_CONTENT);
+  const relatives = [EDITOR, WEBVIEW, COMPOSER, MANIFEST, COMPOSER_CONTENT];
   return relatives.map((relative) => {
     const file = path.join(extensionDir, relative);
     const original = fs.readFileSync(file);
     const checksum = sha256(original);
     const accepted = compatibility.files[relative];
-    const previouslyPatched = relative === EDITOR && checksum === accepted.previousPatched;
-    const beforeVpn = relative === EDITOR && checksum === accepted.beforeVpn;
-    if (checksum !== accepted.original && checksum !== accepted.patched && !previouslyPatched && !beforeVpn) {
+    if (checksum !== accepted.original && checksum !== accepted.patched) {
       throw new Error(`Контрольная сумма ${relative} не совпала с поддерживаемой сборкой Codex. Файлы не изменены.`);
     }
-    return { relative, file, original, alreadyPatched: checksum === accepted.patched, previouslyPatched, beforeVpn };
+    return { relative, file, original, alreadyPatched: checksum === accepted.patched };
   });
 }
 
 function preparePatch(extensionDir) {
   const transforms = {
     [EDITOR]: transformExtension,
-    [WEBVIEW]: transformWebview,
-    [COMPOSER]: transformComposer,
-    [COMPOSER_CONTENT]: transformComposerContent,
+    [WEBVIEW]: (source) => transformWebPatch(source, WEBVIEW),
+    [COMPOSER]: (source) => transformWebPatch(source, COMPOSER),
+    [COMPOSER_CONTENT]: (source) => transformWebPatch(source, COMPOSER_CONTENT),
     [MANIFEST]: transformManifest,
   };
   const files = readNativeFiles(extensionDir).map((entry) => {
-    let transform = transforms[entry.relative];
-    if (entry.beforeVpn) transform = transformVpnExtension;
-    if (entry.previouslyPatched) transform = (source) => transformVpnExtension(upgradePatchedEditor(source));
+    const transform = transforms[entry.relative];
     const next = entry.alreadyPatched ? entry.original : Buffer.from(transform(entry.original.toString('utf8')));
     if (sha256(next) !== compatibility.files[entry.relative].patched) {
       throw new Error(`Результат патча ${entry.relative} отличается от проверенной сборки. Файлы не изменены.`);
@@ -514,20 +401,10 @@ function restoreBackup(backupDir) {
   const target = standalone ? metadata.sourceExtension : metadata.nativeTarget;
   if (version !== SUPPORTED_VERSION) throw new Error('Версия резервной копии не поддерживается этим восстановителем.');
   const backupNativeDir = standalone ? backupDir : path.join(backupDir, 'native');
-  const legacyBackup = !fs.existsSync(path.join(backupNativeDir, COMPOSER_CONTENT));
-  const originals = new Map(readNativeFiles(backupNativeDir, { legacyBackup })
+  const originals = new Map(readNativeFiles(backupNativeDir)
     .map(({ relative, original }) => [relative, original]));
   const files = readNativeFiles(target).map((entry) => {
     let next = originals.get(entry.relative);
-    // Earlier backups predate the composer content patch. Restore its verified original as well.
-    if (entry.relative === COMPOSER_CONTENT && legacyBackup) {
-      next = entry.alreadyPatched
-        ? Buffer.from(transformComposerContent(entry.original.toString('utf8'), true))
-        : entry.original;
-      if (sha256(next) !== compatibility.files[COMPOSER_CONTENT].original) {
-        throw new Error('Не удалось восстановить исходный редактор ввода. Файлы не изменены.');
-      }
-    }
     return { ...entry, next };
   });
   writeNativeFiles(files, backupDir);
@@ -549,5 +426,5 @@ if (require.main === module) {
 
 module.exports = {
   SUPPORTED_VERSION, applyPatch, backupNativeFiles, preparePatch, restoreBackup, writeNativeFiles,
-  transformExtension, transformManifest, transformWebview, transformComposer, transformComposerContent,
+  transformExtension, transformManifest, transformWebPatch,
 };

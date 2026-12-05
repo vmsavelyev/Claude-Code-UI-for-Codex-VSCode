@@ -71,7 +71,7 @@ function companionMatches(root, releaseDir, release) {
   }
   if (obsolete[path.basename(installed.location)]) return false;
   try {
-    for (const name of ['extension.js', 'account-view.js', 'patch-openai-extension.js', 'native-compatibility.json', 'README.md']) {
+    for (const name of ['extension.js', 'account-view.js', 'patch-openai-extension.js', 'native-compatibility.json', 'native-web-patches.json', 'README.md']) {
       if (hash(fs.readFileSync(path.join(installed.location, name))) !== hash(fs.readFileSync(path.join(releaseDir, 'src', name)))) return false;
     }
     const actual = readJson(path.join(installed.location, 'package.json'));
