@@ -1,52 +1,52 @@
 {
-  "webview/assets/async/830151.ca82efd89e.js": [
+  "webview/assets/async/616473.f76a342c51.js": [
     [
-      ",w[34]=Q,w[35]=Z,w[36]=Y,w[37]=g):g=w[37],g}})},fypt(e,t,n){n.d(t,{F:()=>eb,LocalConversationPage:()=>ey});var r=n(\"ABep",
-      ",w[34]=Q,w[35]=Z,w[36]=Y,w[37]=g):g=w[37],g}})},fypt(e,t,n){let codexUiBus=n(\"QxyQ\").F;n.d(t,{F:()=>eb,LocalConversationPage:()=>ey});var r=n(\"ABep"
+      "Obko(e,t,n){n.d(t,{F:()=>ey,LocalConversationPage:()=>eM});",
+      "Obko(e,t,n){let codexUiBus=n(\"QxyQ\").F;n.d(t,{F:()=>ey,LocalConversationPage:()=>eM});"
     ],
     [
-      "ind?g.value.hostId:null,T=(0,a._U)(c.qX,S),A=null!=C&&T!==C;p[0]!==g.value.pathname||p[1]!==g.value.persistentWorkspace?",
-      "ind?g.value.hostId:null,T=(0,a._U)(c.qX,S),A=null!=C&&T!==C;(0,i.useEffect)(()=>{if((\"local-thread\"===g.value.routeKind||\"client-local-thread\"===g.value.routeKind)&&E!=null&&document.querySelector('meta[name=\"initial-route\"]')?.content.startsWith(\"/extension/panel/new?codexUiTab=\"))codexUiBus.postMessage({type:\"codex-history-local-thread\",threadId:E})},[g.value.routeKind,E]);p[0]!==g.value.pathname||p[1]!==g.value.persistentWorkspace?"
+      "T=null!=A&&S!==A;v[4]!==w.value.pathname",
+      "T=null!=A&&S!==A;(0,s.useEffect)(()=>{if((\"local-thread\"===w.value.routeKind||\"client-local-thread\"===w.value.routeKind)&&b!=null&&document.querySelector('meta[name=\"initial-route\"]')?.content.startsWith(\"/extension/panel/new?codexUiTab=\"))codexUiBus.postMessage({type:\"codex-history-local-thread\",threadId:b})},[w.value.routeKind,b]);v[4]!==w.value.pathname"
     ]
   ],
-  "webview/assets/async/456884.b6e30195c8.js": [
+  "webview/assets/async/456884.ea31aa3e80.js": [
     [
-      "H,e$,eG,eX,eJ,eY,eZ,e0,e1,e2,e3,e4,e5,e6,e7,e8,e9=(0,r.c)(282),{atMentionRankingContext:te,browserConversationId:tt,class",
-      "H,e$,eG,eX,eJ,eY,eZ,e0,e1,e2,e3,e4,e5,e6,e7,e8,e9=(0,r.c)(284),{atMentionRankingContext:te,browserConversationId:tt,class"
+      "tL,tW=(0,r.c)(281);",
+      "tL,tW=(0,r.c)(283);"
     ],
     [
-      "==eO||e9[277]!==eH||e9[278]!==e$||e9[279]!==eG||e9[280]!==e7?(e8=(0,o.jsxs)(\"div\",{className:eO,ref:eH,\"data-codex-composer-root\":\"\",\"data-composer-placement\":oL,",
-      "==eO||e9[277]!==eH||e9[278]!==e$||e9[279]!==eG||e9[280]!==e7||e9[282]!==og||e9[283]!==ep?(e8=(0,o.jsxs)(\"div\",{className:eO,ref:eH,onKeyDown:document.querySelector('meta[name=\"codex-history-plan-shortcut\"]')?event=>{if(og&&!event.defaultPrevented&&event.key===\"Tab\"&&event.shiftKey&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.nativeEvent.isComposing&&event.target instanceof Element&&event.target.closest(\"[data-codex-composer]\")&&event.target.closest(\"[data-codex-composer-root]\")===event.currentTarget){event.preventDefault();event.stopPropagation();if(!event.repeat)ep()}}:void 0,\"data-codex-composer-root\":\"\",\"data-composer-placement\":oL,"
+      "tW[279]!==t_?(tL=(0,o.jsxs)(\"div\",{className:tf,ref:tv,\"data-codex-composer-root\":\"\",",
+      "tW[279]!==t_||tW[281]!==nW||tW[282]!==tr?(tL=(0,o.jsxs)(\"div\",{className:tf,ref:tv,onKeyDown:document.querySelector('meta[name=\"codex-history-plan-shortcut\"]')?event=>{if(nW&&!event.defaultPrevented&&event.key===\"Tab\"&&event.shiftKey&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.nativeEvent.isComposing&&event.target instanceof Element&&event.target.closest(\"[data-codex-composer]\")&&event.target.closest(\"[data-codex-composer-root]\")===event.currentTarget){event.preventDefault();event.stopPropagation();if(!event.repeat)tr()}}:void 0,\"data-codex-composer-root\":\"\","
     ],
     [
-      "6]=eO,e9[277]=eH,e9[278]=e$,e9[279]=eG,e9[280]=e7,e9[281]=e8):e8=e9[281],e8}function eK(e){return\"plan-mode\"===e.id}func",
-      "6]=eO,e9[277]=eH,e9[278]=e$,e9[279]=eG,e9[280]=e7,e9[281]=e8,e9[282]=og,e9[283]=ep):e8=e9[281],e8}function eK(e){return\"plan-mode\"===e.id}func"
+      "tW[279]=t_,tW[280]=tL):tL=tW[280],tL}function e$(e)",
+      "tW[279]=t_,tW[280]=tL,tW[281]=nW,tW[282]=tr):tL=tW[280],tL}function e$(e)"
     ]
   ],
-  "webview/assets/async/37269.f392659479.js": [
+  "webview/assets/async/849802.e72039f4dd.js": [
     [
-      "agesHandler(o),e.removePastedFilesHandler(a)}}},gtou(e,t,n){n.d(t,{ComposerContent:()=>hX});var o=n(\"ABep\"),a=n(\"QosV\"),",
-      "agesHandler(o),e.removePastedFilesHandler(a)}}},gtou(e,t,n){const codexVpnBus=n(\"QxyQ\").F;let codexVpnId = 0;\nconst codexVpnPending = new WeakSet();\nfunction codexVpnGuard(view, readDraft, submit, showError) {\n  if (!document.querySelector('meta[name=\"codex-history-shadowrocket\"]')) return submit();\n  if (codexVpnPending.has(view)) return;\n  codexVpnPending.add(view);\n  const draft = readDraft();\n  const requestId = ++codexVpnId;\n  let done = false;\n  const finish = (status) => {\n    if (done) return;\n    done = true;\n    clearTimeout(timer);\n    window.removeEventListener('message', onMessage);\n    codexVpnPending.delete(view);\n    if (view.isDestroyed || !view.dom.isConnected) return;\n    if (draft.some((value, index) => !Object.is(value, readDraft()[index]))) return;\n    if (status === 'connected') submit();\n    else if (status === null) showError('Не удалось проверить статус ShadowRocket. Запрос не отправлен');\n  };\n  const onMessage = (event) => {\n    if (event.data?.type === 'codex-history-shadowrocket-result' && event.data.requestId === requestId) finish(event.data.status);\n  };\n  window.addEventListener('message', onMessage);\n  const timer = setTimeout(() => finish(null), 3000);\n  try { codexVpnBus.postMessage({ type: 'codex-history-shadowrocket-check', requestId }); }\n  catch { finish(null); }\n}\n\nn.d(t,{ComposerContent:()=>hX});var o=n(\"ABep\"),a=n(\"QosV\"),"
+      "nnrJ(e,t,n){n.d(t,{ComposerContent:()=>fc});",
+      "nnrJ(e,t,n){const codexVpnBus=n(\"QxyQ\").F;let codexVpnId = 0;\nconst codexVpnPending = new WeakSet();\nfunction codexVpnGuard(view, readDraft, submit, showError) {\n  if (!document.querySelector('meta[name=\"codex-history-shadowrocket\"]')) return submit();\n  if (codexVpnPending.has(view)) return;\n  codexVpnPending.add(view);\n  const draft = readDraft();\n  const requestId = ++codexVpnId;\n  let done = false;\n  const finish = (status) => {\n    if (done) return;\n    done = true;\n    clearTimeout(timer);\n    window.removeEventListener('message', onMessage);\n    codexVpnPending.delete(view);\n    if (view.isDestroyed || !view.dom.isConnected) return;\n    if (draft.some((value, index) => !Object.is(value, readDraft()[index]))) return;\n    if (status === 'connected') submit();\n    else if (status === null) showError('Не удалось проверить статус ShadowRocket. Запрос не отправлен');\n  };\n  const onMessage = (event) => {\n    if (event.data?.type === 'codex-history-shadowrocket-result' && event.data.requestId === requestId) finish(event.data.status);\n  };\n  window.addEventListener('message', onMessage);\n  const timer = setTimeout(() => finish(null), 3000);\n  try { codexVpnBus.postMessage({ type: 'codex-history-shadowrocket-check', requestId }); }\n  catch { finish(null); }\n}\n\nn.d(t,{ComposerContent:()=>fc});"
     ],
     [
-      "0]=gX,ac[451]=i0,ac[452]=n0):n0=ac[452];let g2=(0,nf.K)(n0);(0,dZ.t1)(iu,!1);let g3=s5??sr;(0,p.useEffect)(()=>{if(null!",
-      "0]=gX,ac[451]=i0,ac[452]=n0):n0=ac[452];let g2=(0,nf.K)(n0);const readCodexDraft=()=>[iu.view,iu.view.state.doc,rM,gA,rM.get(oi.np),rM.get(oi.PA),rM.get(oi.gy),rM.get(oi.VH),rM.get(oi.TM),rM.get(oi.mq),rM.get(oi.a$)];const guardCodexSubmit=(submit)=>codexVpnGuard(iu.view,readCodexDraft,submit,message=>rM.get(W.Id).danger(message));const guardedCodexSubmit=(0,nf.K)((...args)=>guardCodexSubmit(()=>g2(...args)));(0,dZ.t1)(iu,!1);let g3=s5??sr;(0,p.useEffect)(()=>{if(null!"
+      "a?.()}})});(0,l0.t1)(iG,rE&&!rv&&!i3&&!ga);",
+      "a?.()}})});const readCodexDraft=()=>[iG.view,iG.view.state.doc,oF,oF.get(nz.np),oF.get(nz.PA),oF.get(nz.gy),oF.get(nz.VH),oF.get(nz.TM),oF.get(nz.mq)];const guardCodexSubmit=(submit)=>codexVpnGuard(iG.view,readCodexDraft,submit,message=>oF.get(H.Id).danger(message));const guardedCodexSubmit=(0,tQ.K)((...args)=>guardCodexSubmit(()=>gf(...args)));(0,l0.t1)(iG,rE&&!rv&&!i3&&!ga);"
     ],
     [
-      "=gT||(e??gB)!==\"steer\")return!1;let t=ll[0]?.id;return!!t&&(ld.start({scope:rM,conversationId:sr,executionHostId:l4,messageId:t,onSendResult:(e,t)=>{(0,w.cW)(ce,e,{turnId:t?.turnId})},submission:re}),uW(),!0)}!function(e){let t,n,o,r,s,i,c,u,m,h=(0,a.c)(55),{stop",
-      "=gT||(e??gB)!==\"steer\")return!1;let t=ll[0]?.id;return!!t&&(guardCodexSubmit(()=>{ld.start({scope:rM,conversationId:sr,executionHostId:l4,messageId:t,onSendResult:(e,t)=>{(0,w.cW)(ce,e,{turnId:t?.turnId})},submission:re});uW()}),!0)}!function(e){let t,n,o,r,s,i,c,u,m,h=(0,a.c)(55),{stop"
+      "return!!t&&(sP.start({scope:oF,conversationId:rR,executionHostId:ld,messageId:t,onSendResult:(e,t)=>{(0,w.cW)(du,e,{turnId:t?.turnId})},submission:ak}),cT(),!0)",
+      "return!!t&&(guardCodexSubmit(()=>{sP.start({scope:oF,conversationId:rR,executionHostId:ld,messageId:t,onSendResult:(e,t)=>{(0,w.cW)(du,e,{turnId:t?.turnId})},submission:ak});cT()}),!0)"
     ],
     [
-      ":vw,setSelectedCollaborationMode:aR,stopRealtime:vb,submit:g2});let vA=(0,nf.K)(cb),vM=(0,nf.K)(ck);ac[487]!==cD?(n7=()=>",
-      ":vw,setSelectedCollaborationMode:aR,stopRealtime:vb,submit:guardedCodexSubmit});let vA=(0,nf.K)(cb),vM=(0,nf.K)(ck);ac[487]!==cD?(n7=()=>"
+      "setSelectedCollaborationMode:o6,stopRealtime:gO,submit:gf});",
+      "setSelectedCollaborationMode:o6,stopRealtime:gO,submit:guardedCodexSubmit});"
     ],
     [
-      "home\"===rM.value.entrypoint&&!si&&dC&&!fX&&!gy,onSubmit:()=>{(0,a$.ZP)(r1,il),g2({focusComposerAfterSubmit:!0,navigation:\"background\"})}},composerInteractionsEnabled:dC,isOrbitThread:si,isResumePending:gy&&!fu,maybeSendQueuedSteerMessage:vk,submit:g2,submitButtonMode:ge,submitDisabled:fX,voiceControls:vm}),wc",
-      "home\"===rM.value.entrypoint&&!si&&dC&&!fX&&!gy,onSubmit:()=>guardCodexSubmit(()=>{(0,a$.ZP)(r1,il),g2({focusComposerAfterSubmit:!0,navigation:\"background\"})})},composerInteractionsEnabled:dC,isOrbitThread:si,isResumePending:gy&&!fu,maybeSendQueuedSteerMessage:vk,submit:guardedCodexSubmit,submitButtonMode:ge,submitDisabled:fX,voiceControls:vm}),wc"
+      "onSubmit:()=>{(0,aE.ZP)(rx,iN),gf({focusComposerAfterSubmit:!0,navigation:\"background\"})}},composerInteractionsEnabled:lN,isOrbitThread:rF,isResumePending:fW&&!ui,maybeSendQueuedSteerMessage:gt,submit:gf,",
+      "onSubmit:()=>guardCodexSubmit(()=>{(0,aE.ZP)(rx,iN),gf({focusComposerAfterSubmit:!0,navigation:\"background\"})})},composerInteractionsEnabled:lN,isOrbitThread:rF,isResumePending:fW&&!ui,maybeSendQueuedSteerMessage:gt,submit:guardedCodexSubmit,"
     ],
     [
-      "d 0,ac[695]=iK,ac[696]=wC,ac[697]=oY):oY=ac[697],ac[698]!==g2?(oZ=e=>g2({followUpGesture:\"primary\",focusComposerAfterSubmit:!0},e),ac[698]=g2,ac[699]=oZ):oZ=ac[699];let wN=(0,o.jsx)(sI,{modelSlug:s7,mo",
-      "d 0,ac[695]=iK,ac[696]=wC,ac[697]=oY):oY=ac[697],ac[698]!==guardedCodexSubmit?(oZ=e=>guardedCodexSubmit({followUpGesture:\"primary\",focusComposerAfterSubmit:!0},e),ac[698]=guardedCodexSubmit,ac[699]=oZ):oZ=ac[699];let wN=(0,o.jsx)(sI,{modelSlug:s7,mo"
+      "emptySubmitTooltipNonce:c4,composerLink:ad,submitComposer:gf,voiceControls:gj",
+      "emptySubmitTooltipNonce:c4,composerLink:ad,submitComposer:guardedCodexSubmit,voiceControls:gj"
     ]
   ]
 }
