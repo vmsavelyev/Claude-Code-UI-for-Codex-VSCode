@@ -9,7 +9,7 @@
       "w=null!=D&&g!==D;(0,l.useEffect)(()=>{if((\"local-thread\"===O.value.routeKind||\"client-local-thread\"===O.value.routeKind)&&U!=null&&document.querySelector('meta[name=\"initial-route\"]')?.content.startsWith(\"/extension/panel/new?codexUiTab=\"))codexUiBus.postMessage({type:\"codex-history-local-thread\",threadId:U})},[O.value.routeKind,U]);h[4]!==O.value.pathname"
     ]
   ],
-  "webview/assets/async/464540.94e17cc94a.js": [
+  "webview/assets/async/464540.d39216ee3d.js": [
     [
       "tF=(0,r.c)(285);",
       "tF=(0,r.c)(287);"
@@ -23,30 +23,30 @@
       "tF[283]=tW,tF[284]=tE,tF[285]=nF,tF[286]=ta):tE=tF[284],tE}function eV(e)"
     ]
   ],
-  "webview/assets/async/60892.249488d235.js": [
+  "webview/assets/async/405566.0c7afa2c71.js": [
     [
-      "L6iW(e,t,n){n.d(t,{ComposerContent:()=>gl});",
-      "L6iW(e,t,n){const codexVpnBus=n(\"QxyQ\").F;let codexVpnId = 0;\nconst codexVpnPending = new WeakSet();\nfunction codexVpnGuard(view, readDraft, submit, showError) {\n  if (!document.querySelector('meta[name=\"codex-history-shadowrocket\"]')) return submit();\n  if (codexVpnPending.has(view)) return;\n  codexVpnPending.add(view);\n  const draft = readDraft();\n  const requestId = ++codexVpnId;\n  let done = false;\n  const finish = (status) => {\n    if (done) return;\n    done = true;\n    clearTimeout(timer);\n    window.removeEventListener('message', onMessage);\n    codexVpnPending.delete(view);\n    if (view.isDestroyed || !view.dom.isConnected) return;\n    if (draft.some((value, index) => !Object.is(value, readDraft()[index]))) return;\n    if (status === 'connected') submit();\n    else if (status === null) showError('Не удалось проверить статус ShadowRocket. Запрос не отправлен');\n  };\n  const onMessage = (event) => {\n    if (event.data?.type === 'codex-history-shadowrocket-result' && event.data.requestId === requestId) finish(event.data.status);\n  };\n  window.addEventListener('message', onMessage);\n  const timer = setTimeout(() => finish(null), 3000);\n  try { codexVpnBus.postMessage({ type: 'codex-history-shadowrocket-check', requestId }); }\n  catch { finish(null); }\n}\n\nn.d(t,{ComposerContent:()=>gl});"
+      "OuoZ(e,t,n){n.d(t,{ComposerContent:()=>gc});",
+      "OuoZ(e,t,n){const codexVpnBus=n(\"QxyQ\").F;let codexVpnId = 0;\nconst codexVpnPending = new WeakSet();\nfunction codexVpnGuard(view, readDraft, submit, showError) {\n  if (!document.querySelector('meta[name=\"codex-history-shadowrocket\"]')) return submit();\n  if (codexVpnPending.has(view)) return;\n  codexVpnPending.add(view);\n  const draft = readDraft();\n  const requestId = ++codexVpnId;\n  let done = false;\n  const finish = (status) => {\n    if (done) return;\n    done = true;\n    clearTimeout(timer);\n    window.removeEventListener('message', onMessage);\n    codexVpnPending.delete(view);\n    if (view.isDestroyed || !view.dom.isConnected) return;\n    if (draft.some((value, index) => !Object.is(value, readDraft()[index]))) return;\n    if (status === 'connected') submit();\n    else if (status === null) showError('Не удалось проверить статус ShadowRocket. Запрос не отправлен');\n  };\n  const onMessage = (event) => {\n    if (event.data?.type === 'codex-history-shadowrocket-result' && event.data.requestId === requestId) finish(event.data.status);\n  };\n  window.addEventListener('message', onMessage);\n  const timer = setTimeout(() => finish(null), 3000);\n  try { codexVpnBus.postMessage({ type: 'codex-history-shadowrocket-check', requestId }); }\n  catch { finish(null); }\n}\n\nn.d(t,{ComposerContent:()=>gc});"
     ],
     [
-      "a?.()}})});(0,dc.t1)(iB,rR&&!rf&&!i0&&!fm);",
-      "a?.()}})});const readCodexDraft=()=>[iB.view,iB.view.state.doc,oU,oU.get(tf.np),oU.get(tf.PA),oU.get(tf.gy),oU.get(tf.VH),oU.get(tf.TM),oU.get(tf.mq)];const guardCodexSubmit=(submit)=>codexVpnGuard(iB.view,readCodexDraft,submit,message=>oU.get($.Id).danger(message));const guardedCodexSubmit=(0,t8.K)((...args)=>guardCodexSubmit(()=>fI(...args)));(0,dc.t1)(iB,rR&&!rf&&!i0&&!fm);"
+      "a?.()}})});(0,lN.t1)(iS,rp&&!a8&&!iL&&!fp);",
+      "a?.()}})});const readCodexDraft=()=>[iS.view,iS.view.state.doc,ox,ox.get(eX.np),ox.get(eX.PA),ox.get(eX.gy),ox.get(eX.VH),ox.get(eX.TM),ox.get(eX.mq)];const guardCodexSubmit=(submit)=>codexVpnGuard(iS.view,readCodexDraft,submit,message=>ox.get(ec.Id).danger(message));const guardedCodexSubmit=(0,tE.K)((...args)=>guardCodexSubmit(()=>fC(...args)));(0,lN.t1)(iS,rp&&!a8&&!iL&&!fp);"
     ],
     [
-      "return!!t&&(sk.start({scope:oU,conversationId:rj,executionHostId:ls,messageId:t,onSendResult:(e,t)=>{(0,b.cW)(dl,e,{turnId:t?.turnId})},submission:aI}),cd(),!0)",
-      "return!!t&&(guardCodexSubmit(()=>{sk.start({scope:oU,conversationId:rj,executionHostId:ls,messageId:t,onSendResult:(e,t)=>{(0,b.cW)(dl,e,{turnId:t?.turnId})},submission:aI});cd()}),!0)"
+      "return!!t&&(si.start({scope:ox,conversationId:rm,executionHostId:sJ,messageId:t,onSendResult:(e,t)=>{(0,b.cW)(l2,e,{turnId:t?.turnId})},submission:aa}),d4(),!0)",
+      "return!!t&&(guardCodexSubmit(()=>{si.start({scope:ox,conversationId:rm,executionHostId:sJ,messageId:t,onSendResult:(e,t)=>{(0,b.cW)(l2,e,{turnId:t?.turnId})},submission:aa});d4()}),!0)"
     ],
     [
-      "setSelectedCollaborationMode:o6,stopRealtime:fH,submit:fI});",
-      "setSelectedCollaborationMode:o6,stopRealtime:fH,submit:guardedCodexSubmit});"
+      "setSelectedCollaborationMode:oW,stopRealtime:fG,submit:fC});",
+      "setSelectedCollaborationMode:oW,stopRealtime:fG,submit:guardedCodexSubmit});"
     ],
     [
-      "onSubmit:()=>{(0,az.ZP)(rb,i_),fI({focusComposerAfterSubmit:!0,navigation:\"background\"})}},composerInteractionsEnabled:lO,isOrbitThread:rN,isResumePending:gX&&!ut,maybeSendQueuedSteerMessage:fd,submit:fI,",
-      "onSubmit:()=>guardCodexSubmit(()=>{(0,az.ZP)(rb,i_),fI({focusComposerAfterSubmit:!0,navigation:\"background\"})})},composerInteractionsEnabled:lO,isOrbitThread:rN,isResumePending:gX&&!ut,maybeSendQueuedSteerMessage:fd,submit:guardedCodexSubmit,"
+      "onSubmit:()=>{(0,aS.ZP)(rt,iy),fC({focusComposerAfterSubmit:!0,navigation:\"background\"})}},composerInteractionsEnabled:lw,isOrbitThread:rb,isResumePending:gZ&&!cZ,maybeSendQueuedSteerMessage:fc,submit:fC,",
+      "onSubmit:()=>guardCodexSubmit(()=>{(0,aS.ZP)(rt,iy),fC({focusComposerAfterSubmit:!0,navigation:\"background\"})})},composerInteractionsEnabled:lw,isOrbitThread:rb,isResumePending:gZ&&!cZ,maybeSendQueuedSteerMessage:fc,submit:guardedCodexSubmit,"
     ],
     [
-      "emptySubmitTooltipNonce:c0,composerLink:ad,submitComposer:fI,voiceControls:fO",
-      "emptySubmitTooltipNonce:c0,composerLink:ad,submitComposer:guardedCodexSubmit,voiceControls:fO"
+      "emptySubmitTooltipNonce:cN,composerLink:o1,submitComposer:fC,voiceControls:fN",
+      "emptySubmitTooltipNonce:cN,composerLink:o1,submitComposer:guardedCodexSubmit,voiceControls:fN"
     ]
   ]
 }

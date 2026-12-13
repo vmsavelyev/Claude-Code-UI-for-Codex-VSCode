@@ -12,8 +12,8 @@ const webPatches = require('./native-web-patches.json');
 const SUPPORTED_VERSION = compatibility.version;
 const EDITOR = 'out/extension.js';
 const WEBVIEW = 'webview/assets/async/782168.f54accf676.js';
-const COMPOSER = 'webview/assets/async/464540.94e17cc94a.js';
-const COMPOSER_CONTENT = 'webview/assets/async/60892.249488d235.js';
+const COMPOSER = 'webview/assets/async/464540.d39216ee3d.js';
+const COMPOSER_CONTENT = 'webview/assets/async/405566.0c7afa2c71.js';
 const MANIFEST = 'package.json';
 const PATCH_MARKER = 'codex_ui_patch_v2';
 const PLAN_SHORTCUT_META = 'codex-history-plan-shortcut';
@@ -70,7 +70,7 @@ function publishNativeActivity(message) {
 }
 
 async function resolveCodexUiEditor(provider, document, panel, token) {
-  const route = R1(document.uri);
+  const route = I1(document.uri);
   if (route == null) throw new Error('Invalid Codex conversation URI.');
   const companion = mt.extensions.getExtension('slava-local.codex-history-ui');
   const companionApi = await companion?.activate();
@@ -85,7 +85,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   const restoredId = isCodexUiThreadId(savedId) ? savedId : null;
   const threadId = route.conversationId ?? restoredId;
 
-  panel.title = Fit();
+  panel.title = Bit();
   panel.iconPath = {
     light: mt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-black.svg'),
     dark: mt.Uri.joinPath(provider.extensionUri, 'resources', 'blossom-white.svg'),
@@ -103,7 +103,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
   provider.registerOnDidDisposeForWebviewPanel(panel, threadId);
 
   const updateTitle = ({ threadId: id, title }) => {
-    if (entry.codexUiThreadId === id && provider.isPanelAlive(panel)) panel.title = Fit(title);
+    if (entry.codexUiThreadId === id && provider.isPanelAlive(panel)) panel.title = Bit(title);
   };
   process.on(titleKey, updateTitle);
   panel.onDidDispose(() => process.off(titleKey, updateTitle));
@@ -115,7 +115,7 @@ async function resolveCodexUiEditor(provider, document, panel, token) {
     if (token.isCancellationRequested || !provider.isPanelAlive(panel)) return;
     const savedTitle = entry.titleProvider?.get(threadId);
     const title = savedTitle ?? summary.preview;
-    if (!savedTitle && title) panel.title = Fit(title);
+    if (!savedTitle && title) panel.title = Bit(title);
     provider.chatSessionItemProvider?.registerPendingConversation({
       conversationId: threadId,
       resource: document.uri,
@@ -131,7 +131,7 @@ function loadCodexUiTitle(panel, entry) {
   const { codexUiThreadId, titleProvider } = entry;
   if (codexUiThreadId == null || !titleProvider) return;
   const cachedTitle = titleProvider.get(codexUiThreadId);
-  if (cachedTitle) panel.title = Fit(cachedTitle);
+  if (cachedTitle) panel.title = Bit(cachedTitle);
   void titleProvider.load(codexUiThreadId);
 }
 
@@ -175,21 +175,21 @@ const editorTitleHelpers = [publishNativeActivity, resolveCodexUiEditor, loadCod
 
 function transformExtension(source) {
   const helpers = [codexUiEnabled, isCodexUiThreadId, editorTitleHelpers, warnOnSlowRenderer].join('\n');
-  let patched = replaceOnce(source, 'function Fit(e){', `/* ${PATCH_MARKER} */\n${helpers}\nfunction Fit(e){`, 'вспомогательные функции редактора');
-  patched = replaceOnce(patched, 'async resolveCustomEditor(t,r,n){let o=R1(t.uri);',
-    'async resolveCustomEditor(t,r,n){if(codexUiEnabled())return resolveCodexUiEditor(this,t,r,n);let o=R1(t.uri);',
+  let patched = replaceOnce(source, 'function Bit(e){', `/* ${PATCH_MARKER} */\n${helpers}\nfunction Bit(e){`, 'вспомогательные функции редактора');
+  patched = replaceOnce(patched, 'async resolveCustomEditor(t,r,n){let o=I1(t.uri);',
+    'async resolveCustomEditor(t,r,n){if(codexUiEnabled())return resolveCodexUiEditor(this,t,r,n);let o=I1(t.uri);',
     'открытие редактора и восстановление вкладки');
   patched = replaceOnce(patched, 'async ensureRestoredConversationTabsResolved(){for(',
     'async ensureRestoredConversationTabsResolved(){if(codexUiEnabled())return;for(',
     'порядок восстановления вкладок');
-  patched = replaceOnce(patched, 'async createNewPanel(){let t=I1("/extension/panel/new")',
-    'async createNewPanel(){if(codexUiEnabled())return mt.commands.executeCommand("codexHistory.newChat");let t=I1("/extension/panel/new")',
+  patched = replaceOnce(patched, 'async createNewPanel(){let t=E1("/extension/panel/new")',
+    'async createNewPanel(){if(codexUiEnabled())return mt.commands.executeCommand("codexHistory.newChat");let t=E1("/extension/panel/new")',
     'штатная команда New Codex Agent');
-  patched = replaceOnce(patched, 'registerCommand(ZTr,async()=>{await aa(),j.triggerNewChatViaWebview()})',
-    'registerCommand(ZTr,async()=>{if(codexUiEnabled())return gr.commands.executeCommand("codexHistory.newChat");await aa(),j.triggerNewChatViaWebview()})',
+  patched = replaceOnce(patched, 'registerCommand(JTr,async()=>{await aa(),j.triggerNewChatViaWebview()})',
+    'registerCommand(JTr,async()=>{if(codexUiEnabled())return gr.commands.executeCommand("codexHistory.newChat");await aa(),j.triggerNewChatViaWebview()})',
     'штатная команда New Chat');
-  patched = replaceOnce(patched, 'async handleMessage(t,r){if(!lnt(r))switch(r.type){case"persisted-atom-sync-request":',
-    'async handleMessage(t,r){if(r.type==="codex-history-local-thread"){bindCodexUiThread(this,t,r.threadId);return}if(!lnt(r))switch(r.type){case"persisted-atom-sync-request":',
+  patched = replaceOnce(patched, 'async handleMessage(t,r){if(!unt(r))switch(r.type){case"persisted-atom-sync-request":',
+    'async handleMessage(t,r){if(r.type==="codex-history-local-thread"){bindCodexUiThread(this,t,r.threadId);return}if(!unt(r))switch(r.type){case"persisted-atom-sync-request":',
     'связь созданного чата с вкладкой');
   patched = replaceOnce(patched, 'if(this.isMcpNotificationMessage(t)){let{method:n,params:o}=t;this.requestUserInputAutoResolutionCoordinator',
     'if(this.isMcpNotificationMessage(t)){try{publishNativeActivity(t)}catch{}let{method:n,params:o}=t;this.requestUserInputAutoResolutionCoordinator',
@@ -253,7 +253,7 @@ function transformVpnExtension(source) {
     shadowrocketStatus.toString(),
     handleShadowrocketCheck.toString(),
   ].join('\n');
-  let patched = replaceOnce(source, 'function Fit(e){', `${helpers}\nfunction Fit(e){`, 'проверка состояния Shadowrocket');
+  let patched = replaceOnce(source, 'function Bit(e){', `${helpers}\nfunction Bit(e){`, 'проверка состояния Shadowrocket');
   const nativeMessage = 'async handleMessage(t,r){if(r.type==="codex-history-local-thread")';
   patched = replaceOnce(patched, nativeMessage, nativeMessage.replace('if(r.type==="codex-history-local-thread")',
     `if(r.type==="${SHADOWROCKET_CHECK}"){await handleShadowrocketCheck(this,t,r.requestId);return}if(r.type==="codex-history-local-thread")`),
