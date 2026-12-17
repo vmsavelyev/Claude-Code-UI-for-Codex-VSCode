@@ -1,13 +1,13 @@
 {
-  "version": "26.1212.32238",
+  "version": "26.1212.42035",
   "files": {
     "out/extension.js": {
       "original": "45a0265b4f54e2be1026fed6f953d11e669108258000f61c0ccdca170a661db3",
       "patched": "cceb3862d143fc5d3175b107b5e456c7e5f98acbf595616f6c5e74f6d8f46145"
     },
     "package.json": {
-      "original": "3cc7cb27dfae4392e3e7c07d6e26c16ac2688a2d66f09e95ef5d1d953c235576",
-      "patched": "4f63254eafb6759fa32fc6c1087ef22de836257eb6e62e55c836f1c9d35bbffa"
+      "original": "dc142111ec0f5435aca1c47f59d20cb55acbf0c197df9c18890ffbe0fbe10486",
+      "patched": "0938ce451deee85ee267808ffb7367c9d596101c11b68abf2ccccef91756955d"
     },
     "webview/assets/async/756285.8307c2ba7b.js": {
       "original": "660228e007fa27b97ced4509bc09fb0b792b1c422cdc1ccd248fc4c2570396f1",

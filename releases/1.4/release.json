@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "uiId": "slava-local.codex-history-ui",
-  "uiVersion": "1.4.10",
+  "uiVersion": "1.4.11",
   "nativeId": "openai.chatgpt",
-  "nativeVersion": "26.1212.32238",
+  "nativeVersion": "26.1212.42035",
   "vsix": "codex-history-ui-1.4.vsix",
-  "createdOn": "2026-12-15"
+  "createdOn": "2026-12-17"
 }
