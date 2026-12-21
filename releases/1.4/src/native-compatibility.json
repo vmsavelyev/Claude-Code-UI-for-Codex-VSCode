@@ -1,25 +1,25 @@
 {
-  "version": "26.1212.42035",
+  "version": "26.1215.41732",
   "files": {
     "out/extension.js": {
-      "original": "45a0265b4f54e2be1026fed6f953d11e669108258000f61c0ccdca170a661db3",
-      "patched": "cceb3862d143fc5d3175b107b5e456c7e5f98acbf595616f6c5e74f6d8f46145"
+      "original": "6359e39053a1a6973c0dd8dda7113ef8346b7418cb688187efb0d303363697c9",
+      "patched": "2b9f560551d89c0f5269303d71fdf9b54d799827d1d61dced3d44aafc968d2a3"
     },
     "package.json": {
-      "original": "dc142111ec0f5435aca1c47f59d20cb55acbf0c197df9c18890ffbe0fbe10486",
-      "patched": "0938ce451deee85ee267808ffb7367c9d596101c11b68abf2ccccef91756955d"
+      "original": "aa6956345831947538e6a2956be539123b1ea02691902a5600cdc514122efa5b",
+      "patched": "e71a7c487932648b7fc6a63a2048df8c3bdf36b0d9e72067b65269d506a62acf"
     },
-    "webview/assets/async/756285.8307c2ba7b.js": {
-      "original": "660228e007fa27b97ced4509bc09fb0b792b1c422cdc1ccd248fc4c2570396f1",
-      "patched": "6e5d64811b875c38d8433b8ffd70b2b1197c057e64db48194b109f970faa36f0"
+    "webview/assets/async/823266.ce3fb7140c.js": {
+      "original": "adf279665e2dbe156fc3f059cb0925ac0ebe95687a3308ebdab2ad7e95a4ac65",
+      "patched": "86d35616ef3a3acbc0899a9d36eecef81f589d9e8ed3b851e406ff9a482ecf43"
     },
-    "webview/assets/async/242159.c14894fbc2.js": {
-      "original": "570df45356b8a6f702ed5e21e178d5c28dacc649fc22e0f051dfcb19b6521df9",
-      "patched": "7d421ba73c3f46c0d2f9efa7cae635b73a20154884844b7bf72fa01499abf8f5"
+    "webview/assets/async/900418.76aeba374d.js": {
+      "original": "10c8cfece84c6ad387285c9ccec06a9ed6bde5b74de7fd472ce6d4ce03da8935",
+      "patched": "558489304bfaa1058c206bf044d1ea3073e6abd6c03fb3b6d60136bec965fb81"
     },
-    "webview/assets/async/933384.bc164342c1.js": {
-      "original": "11839fe63c44c90fec300471dd7df2fac022dbcd9c62ab37e5f873db8e7da947",
-      "patched": "d59465314bf41b9a741baf9ecad8091baf531f75c990ec1b31c34c6c95c43716"
+    "webview/assets/async/752753.f04e15fa57.js": {
+      "original": "ce20b29bb61853b434da8934a2cb6d315a158975e9a88f504fe3320b30ca4646",
+      "patched": "1091b6eabf70f5d780029987a9d546409592b9ab91cd89eb7d5d23bb18fb5151"
     }
   }
 }
