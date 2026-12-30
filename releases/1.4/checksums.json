@@ -1,5 +1,5 @@
 {
-  "codex-history-ui-1.4.vsix": "3424d36d5c9605b1f3ee3dc8f59c58a28c25e71c6d5558f05891f8c803fe0173",
+  "codex-history-ui-1.4.vsix": "ed474231629c0cd70418017831a426169b6464ebd197b30046972b830f6bca07",
   "compatibility/openai.chatgpt-26.1106.51428/original-extension.js": "30fb21db73fff04c505dc1463dc562205c2321fea52a615d8c2658fd356d157e",
   "compatibility/openai.chatgpt-26.1106.51428/original-package.json": "3dc378026b99f3bbb25846d34dae991a1b0c5586112cc0801292f682b9f1c022",
   "compatibility/openai.chatgpt-26.1106.51428/patched-extension.js": "2e4eb294b1a5aff132184048afd1cfb40e2a3307cd4b0388b4523b80bb3da11a",
@@ -84,6 +84,8 @@
   "compatibility/openai.chatgpt-26.1215.41732/patched-webview--assets--async--752753.f04e15fa57.js": "1091b6eabf70f5d780029987a9d546409592b9ab91cd89eb7d5d23bb18fb5151",
   "compatibility/openai.chatgpt-26.1215.41732/patched-webview--assets--async--823266.ce3fb7140c.js": "86d35616ef3a3acbc0899a9d36eecef81f589d9e8ed3b851e406ff9a482ecf43",
   "compatibility/openai.chatgpt-26.1215.41732/patched-webview--assets--async--900418.76aeba374d.js": "558489304bfaa1058c206bf044d1ea3073e6abd6c03fb3b6d60136bec965fb81",
+  "compatibility/openai.chatgpt-26.1218.102019/original-package.json": "282b97fbbfaab136fcc398477def9939530d6b68a20c6bebddf54d7456944b0d",
+  "compatibility/openai.chatgpt-26.1218.102019/patched-package.json": "3aabc4aea8c04a69af2b383bb17863d08a6fbabedb5c92bf9157a24863511bd2",
   "compatibility/openai.chatgpt-26.1218.51550/original-out--extension.js": "6b104133e2973c7d016cdad5df10169ff5e25090bdd56e56fe46e06398d6c55f",
   "compatibility/openai.chatgpt-26.1218.51550/original-package.json": "8327aa60f7d6cfeb37dfc7d159e8d79923890cf5ac4d0df84842742aaf1ddd70",
   "compatibility/openai.chatgpt-26.1218.51550/original-webview--assets--async--414724.075ac7fbda.js": "64a6aebc628b62f778cb061412261a06496ba81a56809041e0f605479bd198f5",
@@ -94,12 +96,12 @@
   "compatibility/openai.chatgpt-26.1218.51550/patched-webview--assets--async--414724.075ac7fbda.js": "17093b3b5f48749ad90568692eb5344d59cc5fab492df0a7bb9ca960793c8ca9",
   "compatibility/openai.chatgpt-26.1218.51550/patched-webview--assets--async--517382.67b98cef8f.js": "2f51f17c1fcad0528c37b58722edb46697a6f898cf004149c5cef0153d3c14f6",
   "compatibility/openai.chatgpt-26.1218.51550/patched-webview--assets--async--900418.212dfa7393.js": "242ab8954741eecd16ac2be8c4dfe880d65dac2099441815aa7950b792db5e0f",
-  "release.json": "bf6318a309428c1018320cc3b19b744299450e97c6c100a43b495e1721dbd973",
-  "src/README.md": "20a421f0c4fbfb0d4457dad7df846735c6bffa1b0c625f20188b2d3f3af88c34",
+  "release.json": "ebb28e56e74fc0fd29b6f7e9f571a9eef3db5ad384de17746dd6245ffa44c5f6",
+  "src/README.md": "bcbac4e94a2c30de1f9701a7622ab8db9cc338182e02c8ed754660ee73729be7",
   "src/account-view.js": "04a4ac4870d0bb3c9c06ce575d8bbbd3e39545f9277fe4f095bccb2db281bc68",
   "src/extension.js": "258988be5e5ff5339ef2a3860c00c05d6aa404b6b292c0899892b944fd17c4e9",
-  "src/native-compatibility.json": "b977195cb47fe98f755ef300654878824ef95c347e3f0d29778049f9d17ac365",
+  "src/native-compatibility.json": "5ad314b4e083cd0e6a47967122000e08e7ae433004ce294514fd31cc2e59d4c5",
   "src/native-web-patches.json": "286258be6143db1adf2f7ad064150e2c71f6ea5bb422da23b2688dff421af6da",
-  "src/package.json": "483b5f71245c636b03e90a1e7b983c79ff8c629fd947cb14743cde63fe73a4a2",
+  "src/package.json": "b9855c56c09b9551b168a14ad512296fdf032bae7556f0d722866710f9139248",
   "src/patch-openai-extension.js": "79feda45b800e631b308b7eed3081aeb4f08864fe0ca5db8cfa9a966332087d4"
 }
